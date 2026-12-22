@@ -89,8 +89,12 @@ struct RemoteGestureCounter {
 enum StagedMenuBack {
     /// True when the press should snap the page back to its top row rather than
     /// pass through to the system's sidebar reveal.
-    static func shouldReturnToTop(focusedSection: Int?, topSection: Int) -> Bool {
+    /// `topRowCount`: the tiles in the top section's first row, on a page whose top section is a grid
+    /// (a library's Browse). Only that row is the top; the rows under it are below.
+    static func shouldReturnToTop(focusedSection: Int?, topSection: Int,
+                                  focusedItem: Int? = nil, topRowCount: Int? = nil) -> Bool {
         guard let focusedSection else { return false }
+        if focusedSection == topSection, let focusedItem, let topRowCount { return focusedItem >= topRowCount }
         return focusedSection > topSection
     }
 }

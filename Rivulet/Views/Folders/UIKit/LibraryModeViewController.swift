@@ -96,6 +96,8 @@ final class LibraryModeViewController: UIViewController {
         // Next turn: the menu's button is in the page being removed.
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
+            // Titles picked over the folders means the titles, not the hero and rows above them.
+            if mode != .folders, active === folders { gridPage().showPage(.browse) }
             if mode != .folders { gridPage().setGridShowsCollections(mode == .collections) }
             guard (mode == .folders) != (active === folders) else { return }
             show(byFolder: mode == .folders)

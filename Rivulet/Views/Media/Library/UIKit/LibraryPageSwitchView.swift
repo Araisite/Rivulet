@@ -1,0 +1,127 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Copyright (C) 2025-2026 Bain Gurley
+
+//  The switch at the top of a library: Recommended (hero and rows) or Browse (every title).
+//  Keep the view exactly the capsule's size: focus occlusion is geometric.
+
+import UIKit
+
+/// Which page a library tab shows, saved per library and profile. iOS and Mac have the same two.
+enum LibraryPage: String, CaseIterable {
+    case recommended, browse
+
+    // Display name; rawValue is persisted.
+    var title: String {
+        switch self {
+        case .recommended: String(localized: "Recommended")
+        case .browse: String(localized: "Browse")
+        }
+    }
+}
+
+final class LibraryPageSwitchView: UIView {
+    var onSelect: ((LibraryPage) -> Void)?
+
+    var page: LibraryPage {
+        didSet { updateSegments() }
+    }
+
+    private let segments = LibraryPage.allCases.map { Segment(page: $0) }
+
+    init(page: LibraryPage) {
+        self.page = page
+        super.init(frame: .zero)
+
+        let glass = UIVisualEffectView(effect: UIGlassEffect(style: .regular))
+        glass.layer.cornerRadius = ShellPillMetrics.height / 2
+        glass.layer.cornerCurve = .continuous
+        glass.clipsToBounds = true
+        glass.isUserInteractionEnabled = false
+        let stack = UIStackView(arrangedSubviews: segments)
+        for view in [glass, stack] as [UIView] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            addSubview(view)
+            NSLayoutConstraint.activate([
+                view.topAnchor.constraint(equalTo: topAnchor),
+                view.bottomAnchor.constraint(equalTo: bottomAnchor),
+                view.leadingAnchor.constraint(equalTo: leadingAnchor),
+                view.trailingAnchor.constraint(equalTo: trailingAnchor),
+            ])
+        }
+        heightAnchor.constraint(equalToConstant: ShellPillMetrics.height).isActive = true
+
+        for segment in segments {
+            segment.addAction(UIAction { [weak self, page = segment.page] _ in self?.onSelect?(page) },
+                              for: .primaryActionTriggered)
+        }
+        updateSegments()
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError() }
+
+    private func updateSegments() {
+        for segment in segments { segment.isCurrent = segment.page == page }
+    }
+
+    /// Focus arrives on the page being shown.
+    override var preferredFocusEnvironments: [UIFocusEnvironment] {
+        segments.filter(\.isCurrent)
+    }
+
+    // MARK: - Segment
+
+    private final class Segment: UIButton {
+        let page: LibraryPage
+
+        var isCurrent = false {
+            didSet {
+                accessibilityTraits = isCurrent ? [.button, .selected] : .button
+                render(focused: isFocused)
+            }
+        }
+
+        private let fill = UIView()
+        private let label = UILabel()
+
+        init(page: LibraryPage) {
+            self.page = page
+            super.init(frame: .zero)
+            accessibilityLabel = page.title
+            fill.layer.cornerRadius = ShellPillMetrics.height / 2
+            fill.layer.cornerCurve = .continuous
+            fill.isUserInteractionEnabled = false
+            label.text = page.title
+            label.font = HeroPillButton.titleFont
+            for view in [fill, label] as [UIView] {
+                view.translatesAutoresizingMaskIntoConstraints = false
+                addSubview(view)
+            }
+            NSLayoutConstraint.activate([
+                fill.topAnchor.constraint(equalTo: topAnchor),
+                fill.bottomAnchor.constraint(equalTo: bottomAnchor),
+                fill.leadingAnchor.constraint(equalTo: leadingAnchor),
+                fill.trailingAnchor.constraint(equalTo: trailingAnchor),
+                label.centerYAnchor.constraint(equalTo: centerYAnchor),
+                label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: HeroPillButton.sidePadding),
+                label.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -HeroPillButton.sidePadding),
+            ])
+        }
+
+        @available(*, unavailable)
+        required init?(coder: NSCoder) { fatalError() }
+
+        override var canBecomeFocused: Bool { true }
+
+        override func didUpdateFocus(in context: UIFocusUpdateContext, with coordinator: UIFocusAnimationCoordinator) {
+            super.didUpdateFocus(in: context, with: coordinator)
+            let focused = context.nextFocusedView === self
+            coordinator.addCoordinatedAnimations { [weak self] in self?.render(focused: focused) }
+        }
+
+        private func render(focused: Bool) {
+            fill.backgroundColor = focused ? .white : UIColor.white.withAlphaComponent(isCurrent ? 0.2 : 0)
+            label.textColor = focused ? .black : UIColor.white.withAlphaComponent(isCurrent ? 1 : 0.7)
+        }
+    }
+}

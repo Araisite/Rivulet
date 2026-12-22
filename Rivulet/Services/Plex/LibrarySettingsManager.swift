@@ -461,6 +461,21 @@ class LibrarySettingsManager: ObservableObject {
         (userDefaults.dictionary(forKey: currentKey(viewModeBaseKey))?[libraryKey] as? String).flatMap(LibraryViewMode.init)
     }
 
+    // MARK: - Page (Recommended or Browse)
+
+    private let pageBaseKey = "libraryPage"
+
+    /// The page this profile last left the library on, Recommended until it picks one.
+    func page(_ libraryKey: String) -> LibraryPage {
+        (userDefaults.dictionary(forKey: currentKey(pageBaseKey))?[libraryKey] as? String).flatMap(LibraryPage.init) ?? .recommended
+    }
+
+    func setPage(_ page: LibraryPage, for libraryKey: String) {
+        var pages = userDefaults.dictionary(forKey: currentKey(pageBaseKey)) ?? [:]
+        pages[libraryKey] = page.rawValue
+        userDefaults.set(pages, forKey: currentKey(pageBaseKey))
+    }
+
     // MARK: - Unwatched filter (#618)
 
     private let unwatchedOnlyBaseKey = "libraryUnwatchedOnly"

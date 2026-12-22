@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2025-2026 Bain Gurley
 
-//  The library grid's header: title and item count on the left, Shuffle and the Sort
-//  and View (Titles, Collections, Folders) menu buttons on the right. Only the buttons take focus,
-//  and Up and Down reach them only from beneath.
+//  The library grid's header: title and item count on the left, Shuffle and the Sort, Filter
+//  and View (Titles, Collections, Folders) menu buttons on the right. Only the buttons take focus.
+//  Up from the grid reaches them from every column; Down from a row above, only from over them.
 
 import UIKit
 
@@ -48,26 +48,22 @@ enum LibraryViewMode: String {
     }
 
     /// The View button's menu; nil when there is nothing to switch to.
-    /// `filters` (Titles of a video library) is a second group under a divider; with it the menu
-    /// exists even when there is only one mode.
-    static func menu(_ modes: [LibraryViewMode], current: LibraryViewMode, filters: UIMenu? = nil,
+    static func menu(_ modes: [LibraryViewMode], current: LibraryViewMode,
                      select: @escaping (LibraryViewMode) -> Void) -> UIMenu? {
-        guard modes.count > 1 || filters != nil else { return nil }
-        let modeActions = modes.count > 1 ? modes.map { mode in
+        guard modes.count > 1 else { return nil }
+        return UIMenu(children: modes.map { mode in
             UIAction(title: mode.title, image: UIImage(systemName: mode.symbol),
                      state: mode == current ? .on : .off) { _ in select(mode) }
-        } : []
-        guard let filters else { return UIMenu(children: modeActions) }
-        return UIMenu(children: modeActions.isEmpty ? [filters] : [UIMenu(options: .displayInline, children: modeActions), filters])
+        })
     }
 }
 
 // MARK: - LibraryFilterMenu
 
-/// The View menu's filter group: Genre and Decade submenus (All first), an Unwatched Only toggle and,
-/// where the page offers it (Favorites), a Watched Only one.
+/// The Filter button's menu: Genre and Decade submenus (All first), an Unwatched Only toggle,
+/// where the page offers it (Favorites) a Watched Only one, and Clear Filters while any is on.
 enum LibraryFilterMenu {
-    /// The View button's label while a filter is on, e.g. "Action · 1990s · Unwatched"; nil when none is.
+    /// The Filter button's label while a filter is on, e.g. "Action · 1990s · Unwatched"; nil when none is.
     static func summary(_ filter: LibraryFilter) -> String? {
         var parts: [String] = []
         if let genre = filter.genre { parts.append(genre.name) }
@@ -110,7 +106,13 @@ enum LibraryFilterMenu {
                 var next = filter; next.watchedOnly.toggle(); next.unwatchedOnly = false; change(next)
             })
         }
-        return UIMenu(options: .displayInline, children: children)
+        if filter.isActive {
+            let clear = UIAction(title: String(localized: "Clear Filters"), image: UIImage(systemName: "xmark")) { _ in
+                change(LibraryFilter.none)
+            }
+            children.append(UIMenu(options: .displayInline, children: [clear]))
+        }
+        return UIMenu(children: children)
     }
 }
 
@@ -203,10 +205,13 @@ final class SortButton: UIButton {
     // MARK: - Configure
 
     /// The View button: shows `current` and opens `menu`; hidden without one.
-    /// `filterSummary` replaces the mode's name while a library filter is on.
-    func configure(view current: LibraryViewMode, menu: UIMenu?, filterSummary: String? = nil) {
-        configure(sortName: filterSummary ?? current.title,
-                  symbol: filterSummary == nil ? current.symbol : "line.3.horizontal.decrease")
+    func configure(view current: LibraryViewMode, menu: UIMenu?) {
+        configure(sortName: current.title, symbol: current.symbol, menu: menu)
+    }
+
+    /// A button that opens `menu`; hidden without one.
+    func configure(sortName: String, symbol: String, menu: UIMenu?) {
+        configure(sortName: sortName, symbol: symbol)
         self.menu = menu
         showsMenuAsPrimaryAction = true
         isHidden = menu == nil
@@ -237,9 +242,8 @@ final class SortButton: UIButton {
 
 // MARK: - MediaLibrarySortControl
 
-/// Full-width UICollectionViewCell hosting the library title, item count, a
-/// focusable sort button and the View menu button. The CELL is not focusable;
-/// only the two SortButtons are.
+/// Full-width UICollectionViewCell hosting the library title, item count and the
+/// Shuffle, Sort, Filter and View buttons. The CELL is not focusable; only the buttons are.
 final class MediaLibrarySortControl: UICollectionViewCell {
 
     static let reuseID = "library.sortHeader"
@@ -251,6 +255,8 @@ final class MediaLibrarySortControl: UICollectionViewCell {
         // The folder and photo library pages' title size.
         lb.font = .systemFont(ofSize: 48, weight: .bold)
         lb.textColor = .white
+        // A long name gives way to the buttons, never the reverse.
+        lb.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         lb.translatesAutoresizingMaskIntoConstraints = false
         return lb
     }()
@@ -264,6 +270,13 @@ final class MediaLibrarySortControl: UICollectionViewCell {
     }()
 
     private let sortButton: SortButton = {
+        let b = SortButton()
+        b.translatesAutoresizingMaskIntoConstraints = false
+        return b
+    }()
+
+    /// Genre, Decade and Unwatched; its label names what is on.
+    private let filterButton: SortButton = {
         let b = SortButton()
         b.translatesAutoresizingMaskIntoConstraints = false
         return b
@@ -284,22 +297,21 @@ final class MediaLibrarySortControl: UICollectionViewCell {
         return b
     }()
     private var onShuffle: (() -> Void)?
-    /// Off while Shuffle is hidden, so a hidden button never squeezes the title.
-    private lazy var shuffleClearsTitle: NSLayoutConstraint = shuffleButton.leadingAnchor.constraint(
-        greaterThanOrEqualTo: titleLabel.trailingAnchor, constant: 16)
 
-    /// The sort button's trailing edge: beside the View button while both
-    /// show, otherwise at the cell edge. Not a UIStackView: its hiding
-    /// constraint (width 0, required) fights SortButton's required internal
-    /// padding and logs a conflict each toggle.
-    private lazy var sortBesideView: NSLayoutConstraint = sortButton.trailingAnchor.constraint(
-        equalTo: viewButton.leadingAnchor, constant: -16)
-    private lazy var sortAtEdge: NSLayoutConstraint = sortButton.trailingAnchor.constraint(
-        equalTo: contentView.trailingAnchor)
+    /// Right to left. View stays pinned to the edge, so it never moves under focus when others hide.
+    private var buttons: [SortButton] { [viewButton, filterButton, sortButton, shuffleButton] }
+    /// The visible buttons in a row from the trailing edge, and the title and guide stopping short of them.
+    /// Not a UIStackView: its hiding constraint (width 0, required) fights SortButton's required
+    /// internal padding and logs a conflict each toggle.
+    private var buttonRow: [NSLayoutConstraint] = []
 
-    /// A page too short to reach the buttons (one favorite): they take focus from any column below,
-    /// and Up from the header's leading side lands on the leftmost button.
-    private var reachableFromEveryColumn = false
+    /// The header leads the page (Browse, Favorites): nothing above it to pass on the way, so any move reaches it.
+    private var leadsPage = false
+    /// Focus is in a row under the header. Up from a column left of the buttons then lands on Sort
+    /// instead of passing the header by. Off otherwise, or Left from the first button would meet the guide.
+    var isFocusBeneath = false {
+        didSet { leadingGuide.isEnabled = isFocusBeneath }
+    }
     private let leadingGuide = UIFocusGuide()
 
     // MARK: - Init
@@ -307,7 +319,7 @@ final class MediaLibrarySortControl: UICollectionViewCell {
     override init(frame: CGRect) {
         super.init(frame: frame)
         setup()
-        for button in [shuffleButton, sortButton, viewButton] {
+        for button in buttons {
             button.isReachable = { [weak self] in self?.buttonsReachable() ?? true }
         }
         shuffleButton.addAction(UIAction { [weak self] _ in self?.onShuffle?() }, for: .primaryActionTriggered)
@@ -319,26 +331,21 @@ final class MediaLibrarySortControl: UICollectionViewCell {
     // MARK: - Layout
 
     private func setup() {
-        // Cell must NOT be focusable; only the two buttons are.
+        // Cell must NOT be focusable; only the buttons are.
         contentView.addSubview(titleLabel)
         contentView.addSubview(countLabel)
-        contentView.addSubview(sortButton)
-        contentView.addSubview(viewButton)
-        contentView.addSubview(shuffleButton)
+        for button in buttons {
+            contentView.addSubview(button)
+            button.centerYAnchor.constraint(equalTo: contentView.centerYAnchor).isActive = true
+            button.widthAnchor.constraint(greaterThanOrEqualToConstant: 160).isActive = true
+        }
         contentView.addLayoutGuide(leadingGuide)
-        leadingGuide.preferredFocusEnvironments = [sortButton]
         leadingGuide.isEnabled = false
 
         NSLayoutConstraint.activate([
             leadingGuide.leadingAnchor.constraint(equalTo: contentView.leadingAnchor),
-            leadingGuide.trailingAnchor.constraint(equalTo: sortButton.leadingAnchor, constant: -16),
             leadingGuide.topAnchor.constraint(equalTo: contentView.topAnchor),
             leadingGuide.bottomAnchor.constraint(equalTo: contentView.bottomAnchor),
-
-            // Shuffle: left of Sort, and shown only with it.
-            shuffleButton.trailingAnchor.constraint(equalTo: sortButton.leadingAnchor, constant: -16),
-            shuffleButton.centerYAnchor.constraint(equalTo: contentView.centerYAnchor),
-            shuffleButton.widthAnchor.constraint(greaterThanOrEqualToConstant: 160),
 
             // Title: left-aligned, vertically centered on the top text cluster.
             titleLabel.leadingAnchor.constraint(equalTo: contentView.leadingAnchor),
@@ -348,73 +355,71 @@ final class MediaLibrarySortControl: UICollectionViewCell {
             countLabel.leadingAnchor.constraint(equalTo: titleLabel.leadingAnchor),
             countLabel.topAnchor.constraint(equalTo: titleLabel.bottomAnchor, constant: 4),
             countLabel.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -20),
-
-            // View button: pinned to the right edge, so it never moves under
-            // focus when the sort button hides.
-            viewButton.trailingAnchor.constraint(equalTo: contentView.trailingAnchor),
-            viewButton.centerYAnchor.constraint(equalTo: contentView.centerYAnchor),
-            viewButton.widthAnchor.constraint(greaterThanOrEqualToConstant: 160),
-
-            // Sort button: left of the View button, or at the edge
-            // (configure() swaps these two).
-            sortAtEdge,
-            sortButton.centerYAnchor.constraint(equalTo: contentView.centerYAnchor),
-            sortButton.widthAnchor.constraint(greaterThanOrEqualToConstant: 160),
-
-            // Keep the buttons from overrunning the title. Both stay active: a
-            // hidden sort button parks under the View button, so either way the
-            // leftmost visible button binds.
-            sortButton.leadingAnchor.constraint(
-                greaterThanOrEqualTo: titleLabel.trailingAnchor, constant: 16),
-            viewButton.leadingAnchor.constraint(
-                greaterThanOrEqualTo: titleLabel.trailingAnchor, constant: 16),
-
         ])
+        layoutButtonRow()
+    }
+
+    /// A hidden button parks where the next visible one sits, so it takes no room.
+    private func layoutButtonRow() {
+        NSLayoutConstraint.deactivate(buttonRow)
+        buttonRow = []
+        var edge = contentView.trailingAnchor
+        var gap: CGFloat = 0
+        for button in buttons {
+            buttonRow.append(button.trailingAnchor.constraint(equalTo: edge, constant: -gap))
+            guard !button.isHidden else { continue }
+            edge = button.leadingAnchor
+            gap = 16
+        }
+        buttonRow.append(titleLabel.trailingAnchor.constraint(lessThanOrEqualTo: edge, constant: -gap))
+        buttonRow.append(leadingGuide.trailingAnchor.constraint(equalTo: edge, constant: -gap))
+        NSLayoutConstraint.activate(buttonRow)
+        leadingGuide.preferredFocusEnvironments = [sortButton.isHidden ? viewButton : sortButton]
     }
 
     // MARK: - Configure
 
-    /// In Collections the count reads "N collections" and the sort and shuffle
+    /// In Collections the count reads "N collections" and the sort, filter and shuffle
     /// buttons hide, which also takes them out of the focus graph.
     func configure(title: String, count: Int, sortName: String, sortMenu: UIMenu,
-                   view: LibraryViewMode, viewMenu: UIMenu?, filterSummary: String? = nil,
-                   reachableFromEveryColumn: Bool = false, onShuffle: (() -> Void)? = nil) {
+                   view: LibraryViewMode, viewMenu: UIMenu?, filterMenu: UIMenu? = nil, filterSummary: String? = nil,
+                   leadsPage: Bool = false, onShuffle: (() -> Void)? = nil) {
         titleLabel.text = title
         countLabel.text = view == .collections ? String(localized: "\(count) collections") : String(localized: "\(count) items")
         sortButton.configure(sortName: sortName)
         sortButton.menu = sortMenu
         sortButton.showsMenuAsPrimaryAction = true
         sortButton.isHidden = view == .collections
+        filterButton.configure(sortName: filterSummary ?? String(localized: "Filter"),
+                               symbol: "line.3.horizontal.decrease", menu: filterMenu)
         self.onShuffle = onShuffle
         shuffleButton.isHidden = sortButton.isHidden || onShuffle == nil
-        shuffleClearsTitle.isActive = !shuffleButton.isHidden
-        self.reachableFromEveryColumn = reachableFromEveryColumn
-        leadingGuide.isEnabled = reachableFromEveryColumn && !sortButton.isHidden && shuffleButton.isHidden
-        viewButton.configure(view: view, menu: viewMenu, filterSummary: filterSummary)
-        // Deactivate before activate, so the two are never active together.
-        let beside = !viewButton.isHidden
-        NSLayoutConstraint.deactivate([beside ? sortAtEdge : sortBesideView])
-        NSLayoutConstraint.activate([beside ? sortBesideView : sortAtEdge])
+        viewButton.configure(view: view, menu: viewMenu)
+        self.leadsPage = leadsPage
+        layoutButtonRow()
     }
 
     // MARK: - Focus
 
     override var canBecomeFocused: Bool { false }
 
-    /// Reachable from inside the header, or from a view whose column overlaps the buttons.
+    /// Reachable from inside the header, from anywhere beneath it, or from a view above whose column
+    /// overlaps the buttons.
     private func buttonsReachable() -> Bool {
-        guard let window, let focused = UIFocusSystem.focusSystem(for: self)?.focusedItem as? UIView else { return true }
+        guard !leadsPage, let window,
+              let focused = UIFocusSystem.focusSystem(for: self)?.focusedItem as? UIView else { return true }
         if focused.isDescendant(of: self) { return true }
-        if reachableFromEveryColumn { return focused.convert(focused.bounds, to: window).minY >= convert(bounds, to: window).maxY }
-        let left = [shuffleButton, sortButton, viewButton].filter { !$0.isHidden }.map { $0.convert($0.bounds, to: window).minX }.min()
+        let from = focused.convert(focused.bounds, to: window)
+        if from.minY >= convert(bounds, to: window).maxY { return true }
+        let left = buttons.filter { !$0.isHidden }.map { $0.convert($0.bounds, to: window).minX }.min()
         guard let left else { return false }
-        return focused.convert(focused.bounds, to: window).maxX > left
+        return from.maxX > left
     }
 
     // Forward focus to the buttons (so the engine moves there on Up/Down into
     // this section rather than skipping past it entirely). A hidden sort button
     // is not focusable, so a programmatic request falls through to the View button.
     override var preferredFocusEnvironments: [UIFocusEnvironment] {
-        [sortButton, viewButton, shuffleButton]
+        [sortButton, viewButton, filterButton, shuffleButton]
     }
 }

@@ -28,6 +28,18 @@ final class StagedMenuBackPolicyTests: XCTestCase {
         XCTAssertTrue(StagedMenuBack.shouldReturnToTop(focusedSection: 3, topSection: 2))
     }
 
+    /// A library's Browse page is one grid: only its first row is the top.
+    func test_browseGrid_onlyTheFirstRowIsTheTop() {
+        func returns(section: Int, item: Int?) -> Bool {
+            StagedMenuBack.shouldReturnToTop(focusedSection: section, topSection: 1, focusedItem: item, topRowCount: 6)
+        }
+        XCTAssertFalse(returns(section: 0, item: nil), "the header")
+        XCTAssertFalse(returns(section: 1, item: 0))
+        XCTAssertFalse(returns(section: 1, item: 5))
+        XCTAssertTrue(returns(section: 1, item: 6))
+        XCTAssertTrue(returns(section: 1, item: 900))
+    }
+
     /// A section above the top (shouldn't happen, but must not consume the
     /// press and strand the user with no way back).
     func testPassesThroughAboveTheTopSection() {

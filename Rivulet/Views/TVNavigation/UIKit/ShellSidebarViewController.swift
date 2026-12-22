@@ -100,6 +100,9 @@ private enum Metrics {
 enum ShellPillMetrics {
     /// Pill bottom (50 + 60) plus a small gap.
     static let contentClearance: CGFloat = Metrics.pillOrigin.y + Metrics.pillHeight + 14
+    /// The pill's band, shared by the library's page switch.
+    static let top: CGFloat = Metrics.pillOrigin.y
+    static let height: CGFloat = Metrics.pillHeight
 }
 
 /// System row coloring: focused = solid white capsule, dark content; selected

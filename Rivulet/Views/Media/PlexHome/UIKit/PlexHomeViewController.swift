@@ -100,7 +100,7 @@ enum HomeSectionKind: Equatable {
     /// the kind is just a tag so the layout/render code can pick it.
     case recommendationsError
     /// Library mode only — full-width sort header (library title + item
-    /// count + focusable sort button and View menu,
+    /// count + focusable Sort, Filter and View menus,
     /// `MediaLibrarySortControl`).
     case sortHeader
     /// Library mode only — 6-across paginated poster grid of the whole
@@ -517,6 +517,7 @@ final class PlexHomeViewController: UIViewController {
             var filter = Self.sessionFilters[key] ?? .none
             filter.unwatchedOnly = LibrarySettingsManager.shared.unwatchedOnly(key)
             self.libraryFilter = filter
+            self.libraryPage = LibrarySettingsManager.shared.page(key)
         } else if case .favorites = mode {
             let saved = LibrarySettingsManager.shared.getSortOption(for: FavoritesPage.libraryKey)
             self.gridSort = FavoritesPage.sortOptions.contains(saved) ? saved : .titleAsc
@@ -702,6 +703,14 @@ final class PlexHomeViewController: UIViewController {
     private var libraryFilter = LibraryFilter.none
     private var filterOptions = LibraryFilterOptions()
     private static var sessionFilters: [String: LibraryFilter] = [:]
+    /// Recommended (hero, rows, then the grid) or Browse (the grid alone); library mode only.
+    private var libraryPage = LibraryPage.recommended
+    private var isBrowsing: Bool { libraryPage == .browse }
+    /// The Recommended / Browse switch in the sidebar pill's band, up while focus is at the top of the page.
+    private var pageSwitch: LibraryPageSwitchView?
+    private let pageSwitchGuide = UIFocusGuide()
+    private var pageSwitchShown = true
+    private var isFocusBelowTop = false
     private let alphabetBar = LibraryAlphabetBarView()
     private let letterIndicator = LibraryLetterIndicatorView()
     /// Desired bar state; the fade's completion reads it so an interrupted
@@ -762,7 +771,7 @@ final class PlexHomeViewController: UIViewController {
         case .home:
             return HeroSources.isEnabled
         case .library, .favorites:
-            return (UserDefaults.standard.object(forKey: "showLibraryHero") as? Bool) ?? true
+            return !isBrowsing && (UserDefaults.standard.object(forKey: "showLibraryHero") as? Bool) ?? true
         case .discover:
             return true  // Discover always leads with the hero carousel
         case .search:
@@ -908,6 +917,8 @@ final class PlexHomeViewController: UIViewController {
                 }
                 await refreshThisLibraryHubs()
             }
+            // Browse opens on its first title.
+            wantsTopFocus = isBrowsing
             loadGridPage(containing: 0)
             loadAlphabetIndex()
             loadFilterOptions()
@@ -1933,7 +1944,7 @@ final class PlexHomeViewController: UIViewController {
         return currentLibraryType == "movie" || currentLibraryType == "show"
     }
 
-    /// The View menu's filter group, nil where the library has none.
+    /// The Filter button's menu, nil where the library has none.
     private func filterMenu() -> UIMenu? {
         guard offersFilters else { return nil }
         return LibraryFilterMenu.menu(libraryFilter, options: favoritesPage ? FavoritesPage.filterOptions : filterOptions) {
@@ -1942,7 +1953,7 @@ final class PlexHomeViewController: UIViewController {
     }
 
     /// Reloads page 1 under the new filter, the way a sort change does; the header cell is
-    /// re-vended in place, so focus stays on the View button.
+    /// re-vended in place, so focus stays on the Filter button.
     private func applyFilter(_ filter: LibraryFilter) {
         if favoritesPage, filter != libraryFilter {
             libraryFilter = filter
@@ -2135,6 +2146,33 @@ final class PlexHomeViewController: UIViewController {
         loadAlphabetIndex()
     }
 
+    /// Recommended or Browse, saved for the library. The grid keeps its pages: only the hero and rows
+    /// above it come and go, so nothing is fetched again. Focus stays on the switch.
+    func showPage(_ page: LibraryPage) {
+        guard case .library(let key, _) = mode, page != libraryPage else { return }
+        libraryPage = page
+        LibrarySettingsManager.shared.setPage(page, for: key)
+        guard isViewLoaded else { return }
+        pageSwitch?.page = page
+        // The settings observer has nothing left to do for this change.
+        lastLibrarySnapshotSettings = librarySnapshotSettings
+        needsInitialHeroFocus = false
+        // Coming back from Folders, not from the switch: land on the first title.
+        let onSwitch = pageSwitch.map { control in
+            (UIFocusSystem.focusSystem(for: view)?.focusedItem as? UIView)?.isDescendant(of: control) == true
+        } ?? false
+        wantsTopFocus = isBrowsing && !onSwitch
+        // The remembered tile can be in a row the other page lacks (see `resetGrid`).
+        collectionView.remembersLastFocusedIndexPath = false
+        backdropView.isHidden = !showHomeHero
+        updateContentTopInset()
+        selectHeroItemsIfNeeded()
+        applySnapshot(animated: false)
+        updateBackdropForCurrentHeroItem()
+        scrollToContentTop()
+        updateHomeState()
+    }
+
     /// Runs after every library refresh. While the grid shows collections it
     /// holds its own copy of `libraryCollections`; a refreshed list replaces
     /// that copy in place (no `resetGrid()`, which is for user toggles only)
@@ -2279,6 +2317,12 @@ final class PlexHomeViewController: UIViewController {
     override func didUpdateFocus(in context: UIFocusUpdateContext,
                                  with coordinator: UIFocusAnimationCoordinator) {
         super.didUpdateFocus(in: context, with: coordinator)
+        updatePageSwitchGuide(focused: context.nextFocusedView)
+        // Moved up to the switch by hand: content that arrives now must not pull focus back down.
+        if let pageSwitch, context.nextFocusedView?.isDescendant(of: pageSwitch) == true, !context.focusHeading.isEmpty {
+            needsInitialHeroFocus = false
+            wantsTopFocus = false
+        }
         let prevInside = context.previouslyFocusedView?.isDescendant(of: collectionView) == true
         let nextInside = context.nextFocusedView?.isDescendant(of: collectionView) == true
         guard !prevInside, nextInside else { return }
@@ -2315,8 +2359,11 @@ final class PlexHomeViewController: UIViewController {
         // The Favorites header sits above the first row; the first row stays the top, so Menu
         // from it (or from the header) goes to the sidebar as it did without the header.
         if case .favorites = mode, case .sortHeader? = sectionsSnapshot.first?.kind, sectionsSnapshot.count > 1 { return 1 }
-        return heroSectionIndex ?? (isDrillInPage ? gridSectionIndex : nil) ?? 0
+        return heroSectionIndex ?? (isDrillInPage || isBrowsing ? gridSectionIndex : nil) ?? 0
     }
+
+    /// Browse is one long grid: its first row is the top of the page, every later row is below it.
+    private var topRowCount: Int? { isBrowsing ? MediaRowMetrics.posterFullCount : nil }
 
     /// Set while a staged Menu back is pulling focus to the top section. Only
     /// used by modes with no hero — hero modes reuse `needsInitialHeroFocus`
@@ -2352,6 +2399,13 @@ final class PlexHomeViewController: UIViewController {
         NotificationCenter.default.post(name: .contentFocusBelowTopChanged, object: below)
     }
 
+    /// Whether the page is scrolled away from its top: hides the sidebar pill and the page switch.
+    private func setFocusBelowTop(_ below: Bool) {
+        isFocusBelowTop = below
+        postFocusBelowTop(below)
+        updatePageSwitch()
+    }
+
     /// Ask the engine to re-resolve focus while initial-hero routing is
     /// active. Called from viewDidAppear AND after snapshot applies — on cold
     /// launch the hero cell doesn't exist yet when the view first appears.
@@ -2359,6 +2413,17 @@ final class PlexHomeViewController: UIViewController {
         guard needsInitialHeroFocus,
               let heroIndex = heroSectionIndex,
               collectionView.cellForItem(at: IndexPath(item: 0, section: heroIndex)) != nil
+        else { return }
+        setNeedsFocusUpdate()
+        updateFocusIfNeeded()
+    }
+
+    /// The hero nudge's twin for Browse, whose first titles arrive after the page: focus waiting on the
+    /// header moves to the first one. Once focus has moved by hand this does nothing.
+    private func nudgeBrowseFocusIfNeeded() {
+        guard isBrowsing, wantsTopFocus, view.window != nil else { return }
+        collectionView.layoutIfNeeded()
+        guard collectionView.cellForItem(at: IndexPath(item: 0, section: topSectionIndex)) is PosterCell
         else { return }
         setNeedsFocusUpdate()
         updateFocusIfNeeded()
@@ -2872,6 +2937,8 @@ final class PlexHomeViewController: UIViewController {
             ConnectionAlert.presentOnceIfOffline(from: self)
         }
 
+        updatePageSwitch()
+
         // Collection page: the anchor is visible only while page 0 is in
         // flight, so it never competes with the grid or the state view's
         // button. Entering loading again (the retry) re-resolves focus, which
@@ -3012,6 +3079,8 @@ final class PlexHomeViewController: UIViewController {
             ])
         }
 
+        configurePageSwitch()
+
         // Leading-edge focus guide. See property doc for the why.
         leftEdgeFocusGuide = UIFocusGuide()
         view.addLayoutGuide(leftEdgeFocusGuide)
@@ -3021,6 +3090,68 @@ final class PlexHomeViewController: UIViewController {
             leftEdgeFocusGuide.topAnchor.constraint(equalTo: collectionView.topAnchor),
             leftEdgeFocusGuide.bottomAnchor.constraint(equalTo: collectionView.bottomAnchor)
         ])
+    }
+
+    // MARK: - Recommended / Browse switch
+
+    private func configurePageSwitch() {
+        guard case .library = mode else { return }
+        let pageSwitch = LibraryPageSwitchView(page: libraryPage)
+        pageSwitch.onSelect = { [weak self] in self?.showPage($0) }
+        pageSwitch.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(pageSwitch)
+        view.addLayoutGuide(pageSwitchGuide)
+        NSLayoutConstraint.activate([
+            pageSwitch.topAnchor.constraint(equalTo: view.topAnchor, constant: ShellPillMetrics.top),
+            pageSwitch.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            pageSwitchGuide.topAnchor.constraint(equalTo: pageSwitch.bottomAnchor),
+            pageSwitchGuide.heightAnchor.constraint(equalToConstant: 2),
+            pageSwitchGuide.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            pageSwitchGuide.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+        ])
+        self.pageSwitch = pageSwitch
+        updatePageSwitchGuide()
+    }
+
+    /// The full-width line under the switch. The switch is centred and Play, the header's buttons and a
+    /// row's first tile are not, so the engine would pass between them: Up through the line lands on the
+    /// switch, Down on the top of the page. `focused` nil reads the current focus.
+    private func updatePageSwitchGuide(focused: UIView? = nil) {
+        guard let pageSwitch else { return }
+        let focused = focused ?? (UIFocusSystem.focusSystem(for: view)?.focusedItem as? UIView)
+        guard focused?.isDescendant(of: pageSwitch) == true else {
+            pageSwitchGuide.preferredFocusEnvironments = [pageSwitch]
+            return
+        }
+        // Browse: the header, which the first title sits under.
+        let top = IndexPath(item: 0, section: isBrowsing ? 0 : topSectionIndex)
+        if top.section < sectionsSnapshot.count, let cell = collectionView.cellForItem(at: top) {
+            pageSwitchGuide.preferredFocusEnvironments = [cell]
+        } else {
+            pageSwitchGuide.preferredFocusEnvironments = [collectionView]
+        }
+    }
+
+    /// Up only at the top of the page, as the sidebar pill is, and never over a loading or error state.
+    /// Hidden, not merely transparent, so rows scrolled under it stay focusable.
+    private func updatePageSwitch() {
+        guard let pageSwitch else { return }
+        let show = !isFocusBelowTop && !collectionView.isHidden
+        guard show != pageSwitchShown else { return }
+        pageSwitchShown = show
+        pageSwitchGuide.isEnabled = show
+        if show { pageSwitch.isHidden = false }
+        UIView.animate(withDuration: 0.2, animations: {
+            pageSwitch.alpha = show ? 1 : 0
+        }, completion: { [weak self] _ in
+            // A show may have followed this hide.
+            if self?.pageSwitchShown == false { pageSwitch.isHidden = true }
+        })
+    }
+
+    /// Tells the header whether focus is in a row under it (`MediaLibrarySortControl.isFocusBeneath`).
+    private func updateHeaderReach(_ cell: UICollectionViewCell?, headerSection: Int, focusedSection: Int?) {
+        (cell as? MediaLibrarySortControl)?.isFocusBeneath = focusedSection.map { $0 > headerSection } ?? false
     }
 
     private func layoutSection(at sectionIndex: Int, environment: NSCollectionLayoutEnvironment) -> NSCollectionLayoutSection? {
@@ -3456,7 +3587,7 @@ final class PlexHomeViewController: UIViewController {
             // a changed list calls refreshSortHeaderCount().
             let modes: [LibraryViewMode] = [.titles] + (libraryCollections.isEmpty ? [] : [.collections])
                 + (onSelectViewMode == nil ? [] : [.folders])
-            let viewMenu = LibraryViewMode.menu(modes, current: gridShowsCollections ? .collections : .titles, filters: filterMenu()) {
+            let viewMenu = LibraryViewMode.menu(modes, current: gridShowsCollections ? .collections : .titles) {
                 [weak self] mode in
                 guard let self else { return }
                 if let onSelectViewMode { onSelectViewMode(mode) } else { setGridShowsCollections(mode == .collections) }
@@ -3469,9 +3600,9 @@ final class PlexHomeViewController: UIViewController {
                 sortMenu: sortMenu(),
                 view: gridShowsCollections ? .collections : .titles,
                 viewMenu: viewMenu,
+                filterMenu: filterMenu(),
                 filterSummary: offersFilters ? LibraryFilterMenu.summary(libraryFilter) : nil,
-                // Fewer tiles than a row holds never reach the buttons from beneath.
-                reachableFromEveryColumn: count < MediaRowMetrics.posterFullCount,
+                leadsPage: indexPath.section == 0,
                 onShuffle: shuffleLibrary.map { library in { [weak self] in
                     guard let self else { return }
                     ShufflePlayback.shuffle(library, from: self)
@@ -4064,6 +4195,8 @@ final class PlexHomeViewController: UIViewController {
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
             self.nudgeInitialHeroFocusIfNeeded()
+            self.nudgeBrowseFocusIfNeeded()
+            self.updatePageSwitchGuide()
         }
     }
 
@@ -5192,6 +5325,9 @@ final class PlexHomeViewController: UIViewController {
     /// recommendations. Rows reuse the home's hub pipeline verbatim, so they
     /// get `mergedItems` pagination (hubKey) for free.
     private func computeLibrarySections(libraryKey key: String, libraryTitle: String) -> [HomeSectionData] {
+        // Browse: every title from the top, none of the rows.
+        if isBrowsing { return [.sortHeader(title: libraryTitle), .grid(items: materializedGridItems())] }
+
         var sections: [HomeSectionData] = []
 
         if showHomeHero, providerLibrary != nil {
@@ -6926,6 +7062,8 @@ final class PlexHomeViewController: UIViewController {
 
     /// The offset that keeps a grid cell's row on screen, starting from `from`.
     private func gridRestingOffsetY(for indexPath: IndexPath, from: CGFloat) -> CGFloat? {
+        // Browse's first row rests with the page at its top, its header and switch clear of each other.
+        if let topRowCount, indexPath.item < topRowCount { return -collectionView.adjustedContentInset.top }
         guard let attrs = collectionView.layoutAttributesForItem(at: indexPath) else { return nil }
         let target = FocusScrollMotion.minimalOffset(revealing: attrs.frame, from: from,
                                                      height: collectionView.bounds.height)
@@ -7029,11 +7167,29 @@ final class PlexHomeViewController: UIViewController {
             focusPendingGridSlot()
             return
         }
-        guard let nearest = centerGridIndexPath(), let cell = collectionView.cellForItem(at: nearest),
+        guard let nearest = centerGridIndexPath() else {
+            landFocusOnCenterRow()
+            return
+        }
+        guard let cell = collectionView.cellForItem(at: nearest),
               let system = UIFocusSystem.focusSystem(for: collectionView) else { return }
         isOnSystemIndexBar = false
         system.requestFocusUpdate(to: cell)
         system.updateFocusIfNeeded()
+    }
+
+    /// The index bar can scroll past the grid into the rows above it, where there is no tile to land on
+    /// and Left, Select and Menu did nothing: the row nearest the centre takes focus instead.
+    private func landFocusOnCenterRow() {
+        isOnSystemIndexBar = false
+        let centerY = collectionView.contentOffset.y + collectionView.bounds.height / 2
+        func distance(_ path: IndexPath) -> CGFloat {
+            abs((collectionView.layoutAttributesForItem(at: path)?.frame.midY ?? .greatestFiniteMagnitude) - centerY)
+        }
+        guard let row = collectionView.indexPathsForVisibleItems.min(by: { distance($0) < distance($1) }) else { return }
+        pendingRowFocusSection = row.section
+        setNeedsFocusUpdate()
+        updateFocusIfNeeded()
     }
 
     // MARK: - UIFocusEnvironment override
@@ -7100,6 +7256,8 @@ final class PlexHomeViewController: UIViewController {
            let topCell = collectionView.cellForItem(at: IndexPath(item: 0, section: topSectionIndex)) {
             return [topCell]
         }
+        // The page, not the switch above it, which the engine would otherwise find first.
+        if pageSwitch != nil { return [collectionView] }
         return super.preferredFocusEnvironments
     }
 }
@@ -7204,6 +7362,9 @@ extension PlexHomeViewController: UICollectionViewDelegate {
         // UIKit prepares a row ahead of the scroll and shows it later without asking again, and an
         // apply in between only reaches visible rows: bind it to the data as it is now.
         if let row = cell as? ShelfRowCell, isShelfKind(section.kind) { configureShelfRow(row, sectionID: section.id) }
+        if section.kind == .sortHeader {
+            updateHeaderReach(cell, headerSection: indexPath.section, focusedSection: focusedSectionForHandoff)
+        }
         // A row coming back on screen follows the carousel's current state.
         (cell as? ShelfRowCell)?.previewHiddenItem = previewHiddenItem
         (cell as? ShelfRowCell)?.tilesHiddenForPreview =
@@ -8016,6 +8177,8 @@ extension PlexHomeViewController: UICollectionViewDelegate {
                 collectionView.remembersLastFocusedIndexPath = false
                 nativeScroll.cancel()
                 scheduleStripIdleReturn()
+                // Entered from Browse's first row, a letter jump scrolls titles under the pill and switch.
+                setFocusBelowTop(true)
                 return
             }
             // tvOS's fast-scroll index bar: the one focusable thing inside
@@ -8023,6 +8186,7 @@ extension PlexHomeViewController: UICollectionViewDelegate {
             if let next = context.nextFocusedView, next.isDescendant(of: collectionView),
                !sequence(first: next, next: { $0.superview }).contains(where: { $0 is UICollectionViewCell }) {
                 isOnSystemIndexBar = true
+                if isBrowsing { setFocusBelowTop(true) }
                 nativeScroll.clearFocusRequest()
                 setAlphabetBarVisible(false)
                 return
@@ -8042,7 +8206,13 @@ extension PlexHomeViewController: UICollectionViewDelegate {
             }
             return
         }
-        postFocusBelowTop(nextSectionIndex > topSectionIndex)
+        setFocusBelowTop(StagedMenuBack.shouldReturnToTop(
+            focusedSection: nextSectionIndex, topSection: topSectionIndex,
+            focusedItem: context.nextFocusedIndexPath?.item, topRowCount: topRowCount))
+        if let header = sectionsSnapshot.firstIndex(where: { $0.kind == .sortHeader }) {
+            updateHeaderReach(collectionView.cellForItem(at: IndexPath(item: 0, section: header)),
+                              headerSection: header, focusedSection: nextSectionIndex)
+        }
         isOnSystemIndexBar = false
         // Kept AFTER focus leaves the page, so a press hand-off can still say
         // which row it came from. `focusedSectionForHandoff` is nil by then.
@@ -8199,9 +8369,10 @@ extension PlexHomeViewController: MenuBackHandling, SidebarTabReselecting {
         // this page declines and Menu keeps its normal meaning there.
         guard let focused = UIFocusSystem.focusSystem(for: collectionView)?.focusedItem as? UIView,
               focused.isDescendant(of: collectionView) else { return false }
+        let path = indexPath(forFocusedView: focused)
         guard StagedMenuBack.shouldReturnToTop(
-            focusedSection: sectionIndex(forFocusedView: focused),
-            topSection: topSectionIndex
+            focusedSection: path?.section, topSection: topSectionIndex,
+            focusedItem: path?.item, topRowCount: topRowCount
         ) else { return false }
 
         returnToTopRow()

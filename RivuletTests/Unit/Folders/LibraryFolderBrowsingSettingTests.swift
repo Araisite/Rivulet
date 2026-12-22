@@ -20,9 +20,24 @@ final class LibraryFolderBrowsingSettingTests: XCTestCase {
     override func tearDown() async throws {
         for profile in [profileA, profileB] {
             UserDefaults.standard.removeObject(forKey: "libraryViewMode_user_\(profile)")
+            UserDefaults.standard.removeObject(forKey: "libraryPage_user_\(profile)")
         }
         settings.switchToUser(savedPlexUser)
         try await super.tearDown()
+    }
+
+    func test_page_roundTripsPerLibraryAndProfile() {
+        settings.switchToUser(profileA)
+        XCTAssertEqual(settings.page("1"), .recommended, "Recommended by default")
+        settings.setPage(.browse, for: "1")
+        XCTAssertEqual(settings.page("1"), .browse)
+        XCTAssertEqual(settings.page("2"), .recommended, "per library")
+
+        settings.switchToUser(profileB)
+        XCTAssertEqual(settings.page("1"), .recommended, "per profile")
+
+        settings.switchToUser(profileA)
+        XCTAssertEqual(settings.page("1"), .browse, "persists")
     }
 
     func test_viewMode_roundTripsPerLibraryAndProfile() {

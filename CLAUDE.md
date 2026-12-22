@@ -1008,6 +1008,14 @@ which never names a backend.
   - The measured facts are in
     `Docs/superpowers/specs/2026-11-04-emby-measured-decisions.md`.
 
+### Library pages (tvOS)
+
+A video library has the two pages iOS and Mac have, `LibraryPage`: Recommended (hero, rows, then the
+grid) and Browse (header and grid alone), saved per library and profile. `LibraryPageSwitchView` picks
+one from the sidebar pill's band; it shows only at the top of the page, and `pageSwitchGuide` carries Up
+and Down between it and the content. Browse is one long grid, so its first row counts as the top
+(`topRowCount`): Menu from a later row returns there, and Menu from there opens the sidebar.
+
 ### Photos
 
 A photo library (Plex section type `photo`, Jellyfin `photos`, or `homevideos` holding at least
