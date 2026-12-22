@@ -850,7 +850,8 @@ enum SettingsContent {
     /// Add a row only with its reader: crossfade and quality badges have none.
     private static var music: [SettingsRowItem] {
         [toggle(MusicAudioProcessor.loudnessLevelingKey, "Loudness Leveling",
-                key: MusicAudioProcessor.loudnessLevelingKey, default: false)]
+                key: MusicAudioProcessor.loudnessLevelingKey, default: false),
+         toggle(MusicSpectrum.settingKey, "Visualizer", key: MusicSpectrum.settingKey, default: true)]
     }
 
     // MARK: Servers

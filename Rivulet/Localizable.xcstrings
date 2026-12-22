@@ -9815,6 +9815,46 @@
         }
       }
     },
+    "Shows bars in Now Playing that move with the music. Surround and Dolby Atmos songs have none." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Zeigt unter „Jetzt läuft“ Balken, die sich zur Musik bewegen. Surround- und Dolby-Atmos-Titel haben keine."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Δείχνει μπάρες που κινούνται με τη μουσική. Τα τραγούδια surround και Dolby Atmos δεν έχουν."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Affiche des barres qui bougent avec la musique pendant la lecture. Les titres surround et Dolby Atmos n'en ont pas."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Показывает полосы, которые движутся под музыку. Для объёмного звука и Dolby Atmos их нет."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "在“正在播放”中显示随音乐跳动的条形。环绕声和杜比全景声歌曲不显示。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "在「播放中」顯示隨音樂跳動的長條。環繞聲和杜比全景聲歌曲不會顯示。"
+          }
+        }
+      }
+    },
     "Standard" : {
       "localizations" : {
         "de" : {
@@ -30307,6 +30347,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "影片"
+          }
+        }
+      }
+    },
+    "Visualizer" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Visualizer"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Οπτικοποίηση"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Visualiseur"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Визуализатор"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "可视化效果"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "視覺化效果"
           }
         }
       }

@@ -132,6 +132,7 @@ final class MusicNowPlayingViewController: UIViewController, UIGestureRecognizer
     private let header = MusicChrome.label(size: 29, weight: .medium, color: UIColor(white: 1, alpha: 0.6))
     private let artwork = UIImageView()
     private let caption = MusicNowPlayingCaptionView()
+    private let spectrum = MusicSpectrumView()
     private let lyricsPane = MusicLyricsPaneView()
     private let strip = MusicQueueStripView()
     private let controls = UIView()
@@ -187,7 +188,7 @@ final class MusicNowPlayingViewController: UIViewController, UIGestureRecognizer
         // Exactly the cards and their text: a taller strip would sit under the controls' container.
         strip.frame = CGRect(x: 0, y: Metrics.artTop, width: bounds.width, height: Metrics.controlsTop - Metrics.artTop)
         strip.onSelect = { [weak self] in self?.jump(by: $0) }
-        [header, artwork, caption, lyricsPane, strip].forEach(view.addSubview)
+        [header, artwork, caption, spectrum, lyricsPane, strip].forEach(view.addSubview)
         // Beside the pane, not in it: the pane's blend and edge mask would eat the pill.
         view.insertSubview(lyricsPane.pill, aboveSubview: lyricsPane)
 
@@ -356,6 +357,7 @@ final class MusicNowPlayingViewController: UIViewController, UIGestureRecognizer
         queue.$playbackState.receive(on: main).sink { [weak self] _ in
             guard let self else { return }
             caption.setPlaying(queue.playbackState == .playing)
+            spectrum.isPlaying = queue.playbackState == .playing
             reloadStrip()
         }.store(in: &observers)
         // A scan draws as the video players' shuttle does: AVKit's glyph and level beside the time.
@@ -466,6 +468,7 @@ final class MusicNowPlayingViewController: UIViewController, UIGestureRecognizer
             self.header.alpha = self.lyricsShown ? 0 : 1
             self.lyricsPane.alpha = self.lyricsShown ? 1 : 0
             self.strip.alpha = queueShown ? 1 : 0
+            self.spectrum.alpha = queueShown ? 0 : 1
             self.shuffleButton.alpha = queueShown ? 1 : 0
             self.repeatButton.alpha = queueShown ? 1 : 0
         }
@@ -508,6 +511,8 @@ final class MusicNowPlayingViewController: UIViewController, UIGestureRecognizer
         let y = Metrics.artTop + Metrics.art / 2 + (idle ? Metrics.hiddenShift : 0) - side / 2
         artwork.frame = CGRect(x: x, y: y, width: side, height: side)
         caption.frame = CGRect(x: x, y: y + side, width: side, height: MusicNowPlayingCaptionView.height)
+        // Between the caption and the timeline.
+        spectrum.frame = CGRect(x: x, y: caption.frame.minY + 132, width: side, height: 62)
         header.frame.origin.y = 100 + (controlsHidden ? Metrics.hiddenHeaderDrop : 0) - header.font.ascender
     }
 

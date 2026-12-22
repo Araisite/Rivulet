@@ -32,6 +32,9 @@ struct IOSNowPlayingSheet: View {
                             if pane != .cover { titleRow(track) }
                             content(track)
                             if pane == .cover { titleRow(track) }
+                            if pane == .cover, proxy.size.height >= 690 {
+                                MusicSpectrumStrip(isPlaying: now.isPlaying).foregroundStyle(.white.opacity(0.5)).frame(height: 28)
+                            }
                             controls(track)
                         }
                     }

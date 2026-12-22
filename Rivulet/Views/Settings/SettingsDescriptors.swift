@@ -96,6 +96,10 @@ enum SettingsDescriptorStore {
             icon: "speaker.wave.2",
             description: "Plays every track at the same loudness, using the levels your Plex or Jellyfin server measured. Jellyfin measures them once its music library's LUFS scan is on. Emby measures none."
         ),
+        "musicVisualizer": SettingDescriptor(
+            icon: "waveform",
+            description: "Shows bars in Now Playing that move with the music. Surround and Dolby Atmos songs have none."
+        ),
         "cat_servers": SettingDescriptor(
             icon: "server.rack",
             description: "Manage your Plex, Jellyfin and Emby server connections and user profiles."

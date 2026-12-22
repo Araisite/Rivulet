@@ -52,7 +52,7 @@ nonisolated enum SyncCatalog {
         // Photos
         "photoSlideInterval", "photoSlideTransition", "photoSlidePlaysClips",
         // Music
-        "musicLoudnessLeveling",
+        "musicLoudnessLeveling", "musicVisualizer",
     ]
 
     /// Keys stored once per Plex Home profile (`_user_<id>`) or non-Plex server (`_provider_<id>`).

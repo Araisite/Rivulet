@@ -176,6 +176,8 @@ struct MacNowPlayingPage: View {
                             Text(quality).font(.caption).foregroundStyle(.tertiary).lineLimit(1)
                         }
                     }
+                    MusicSpectrumStrip(isPlaying: queue.playbackState == .playing)
+                        .foregroundStyle(.secondary).frame(maxWidth: 340, maxHeight: 36)
                     MacMusicScrubber(queue: queue).frame(maxWidth: 520)
                     MacMusicTransport(queue: queue, large: true)
                     HStack(spacing: 20) {

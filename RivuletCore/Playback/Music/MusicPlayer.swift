@@ -12,6 +12,7 @@
 import Foundation
 import AVFoundation
 import Combine
+import MediaToolbox
 
 /// Internal state for the music player
 enum MusicPlayerState: Equatable {
@@ -55,6 +56,8 @@ class MusicPlayer: ObservableObject {
     /// Where fades rest: the track's loudness cut on AVPlayer. The engine applies its gain itself.
     private var restingVolume: Float = 1
     private var fadeTarget: Float = 1
+    /// Feeds Now Playing's spectrum, for every item of this queue player. Nil when off, or the song is surround.
+    private var spectrumTap: MTAudioProcessingTap?
 
     private struct Entry {
         let item: AVPlayerItem
@@ -113,6 +116,7 @@ class MusicPlayer: ObservableObject {
         let entry = Entry(url: url, headers: headers, gainDB: gainDB)
         restingVolume = entry.volume
         currentItem = entry.item
+        spectrumTap = MusicSpectrum.isOn ? MusicSpectrum.makeTap() : nil
 
         let queuePlayer = AVQueuePlayer(items: [entry.item])
         queuePlayer.actionAtItemEnd = .advance
@@ -170,12 +174,15 @@ class MusicPlayer: ObservableObject {
                 case .readyToPlay:
                     self.duration = item.duration.seconds.isNaN ? 0 : item.duration.seconds
                     if self.preloading {
-                        self.readyForCrossfade = true
+                        await self.tapFirst(item)
+                        if self.currentItem === item, self.preloading { self.readyForCrossfade = true }
                         return
                     }
                     if startsPlayback { self.state = .playing }
                     await Self.preferOutputChannels(for: item.asset, apply: MusicHost.preferOutputChannels)
                     guard startsPlayback, self.currentItem === item else { return }
+                    await self.tapFirst(item)
+                    guard self.currentItem === item else { return }
                     self.player?.play()
                 case .failed:
                     print("🎵 MusicPlayer: Item failed: \(item.error?.localizedDescription ?? "unknown")")
@@ -189,6 +196,13 @@ class MusicPlayer: ObservableObject {
                 }
             }
         }
+    }
+
+    /// Taps the item a queue player opens on, before it plays. A song that can't be tapped leaves the next ones untapped too.
+    private func tapFirst(_ item: AVPlayerItem) async {
+        guard let tap = spectrumTap else { return }
+        let attached = await MusicSpectrum.attach(tap, to: item)
+        if !attached, spectrumTap === tap { spectrumTap = nil }
     }
 
     /// A bare AVPlayer never sets the session's output channel count, so surround music left HDMI as
@@ -224,8 +238,18 @@ class MusicPlayer: ObservableObject {
         guard canEnqueue, next == nil, (gainDB ?? 0) <= 0, let player else { return false }
         let entry = Entry(url: url, headers: headers, gainDB: gainDB)
         guard player.canInsert(entry.item, after: nil) else { return false }
-        player.insert(entry.item, after: nil)
         next = entry
+        if let spectrumTap {
+            Task {
+                _ = await MusicSpectrum.attach(spectrumTap, to: entry.item)
+                guard self.next?.item === entry.item, self.player === player else { return }
+                player.insert(entry.item, after: nil)
+                // The current song ended while the tap was on its way.
+                if player.currentItem === entry.item, self.state == .playing { player.play() }
+            }
+        } else {
+            player.insert(entry.item, after: nil)
+        }
         // A queued item that fails is dropped here; the queue sees it gone and the track loads cold.
         nextStatusObserver = entry.item.observe(\.status, options: [.new]) { [weak self] item, _ in
             Task { @MainActor [weak self] in
@@ -445,6 +469,7 @@ class MusicPlayer: ObservableObject {
         player = nil
         currentItem = nil
         next = nil
+        spectrumTap = nil
         seekTarget = nil
         currentTime = 0
         duration = 0

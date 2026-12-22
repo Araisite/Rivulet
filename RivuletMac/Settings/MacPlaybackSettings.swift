@@ -29,6 +29,7 @@ struct MacPlaybackSettingsView: View {
     @AppStorage(AutoplayLimit.storageKey) private var autoplayLimit = AutoplayLimit.off.rawValue
     @AppStorage(CinemaExtras.countKey) private var cinemaTrailers = 0
     @AppStorage(MusicAudioProcessor.loudnessLevelingKey) private var loudnessLeveling = false
+    @AppStorage(MusicSpectrum.settingKey) private var showsVisualizer = true
 
     var body: some View {
         Form {
@@ -126,6 +127,12 @@ struct MacPlaybackSettingsView: View {
                 Text("Music")
             } footer: {
                 Text("Plays every track at the same loudness, using the levels your Plex or Jellyfin server measured. Jellyfin measures them once its music library's LUFS scan is on. Emby measures none.")
+            }
+
+            Section {
+                Toggle("Visualizer", isOn: $showsVisualizer)
+            } footer: {
+                Text("Shows bars in Now Playing that move with the music. Surround and Dolby Atmos songs have none.")
             }
 
             Section {
