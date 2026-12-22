@@ -191,6 +191,10 @@ enum SettingsDescriptorStore {
             icon: "star.leadinghalf.filled",
             description: "Choose the one rating shown at the top of a movie or show's details. If a title doesn't have the rating you choose, Rotten Tomatoes is shown instead."
         ),
+        "fileDetails": SettingDescriptor(
+            icon: "doc.text",
+            description: "Choose how a movie or episode's details show its file's format, codec, size, and bitrate."
+        ),
         "themeMusic": SettingDescriptor(
             icon: "music.note",
             description: "Plays a show's theme song quietly on its details."

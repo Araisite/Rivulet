@@ -1084,8 +1084,8 @@ final class MediaDetailChromeView: UIView {
                                                          filled: MediaSource.filledBadges.contains(badge)))
         }
         // The title's own file only: a show's badges come from its next episode, whose size says nothing of the show.
-        if let file = detail?.primarySource?.fileText {
-            qualityRow.addArrangedSubview(Self.makeCaptionLabel(file, alpha: Self.qualityRowAlpha))
+        if let source = detail?.primarySource {
+            Self.fileDetailViews(source, alpha: Self.qualityRowAlpha).forEach(qualityRow.addArrangedSubview)
         }
         // With more than one server signed in, which copy this is matters.
         if let server = Self.serverName(for: item) {
@@ -1328,6 +1328,15 @@ final class MediaDetailChromeView: UIView {
         l.font = captionFont
         l.textColor = UIColor.white.withAlphaComponent(alpha)
         return l
+    }
+
+    /// The file's format, codec, size and bitrate, as the File Details setting has them.
+    static func fileDetailViews(_ source: MediaSource, alpha: CGFloat) -> [UIView] {
+        switch FileDetailsStyle.current {
+        case .badges: source.fileDetails.map { makeBadge($0, alpha: alpha) }
+        case .text: source.fileText.map { [makeCaptionLabel($0, alpha: alpha)] } ?? []
+        case .off: []
+        }
     }
 
     /// Bordered rating / quality badge, 22pt tall in total (Apple's badge cap).

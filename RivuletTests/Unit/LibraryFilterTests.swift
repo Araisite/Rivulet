@@ -47,6 +47,10 @@ final class LibraryFilterTests: XCTestCase {
         XCTAssertEqual(LibraryFilterOptions.decades(fromYears: [1991, 1997, 2005, 2025, 0]), [2020, 2000, 1990])
     }
 
+    func test_aLibraryWithNoSavedSortIsAlphabetical() {
+        XCTAssertEqual(LibrarySettingsManager.shared.getSortOption(for: "never-sorted-\(UUID().uuidString)"), .titleAsc)
+    }
+
     func test_searchTextIsTrimmedAndNeverBlank() {
         XCTAssertEqual(LibraryFilter.searchText("  spider man "), "spider man")
         XCTAssertNil(LibraryFilter.searchText("  "))

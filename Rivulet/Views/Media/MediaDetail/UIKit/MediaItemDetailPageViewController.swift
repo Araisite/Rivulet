@@ -586,8 +586,8 @@ final class MediaItemDetailPageViewController: UIViewController {
         for text in detail.primarySource?.detailBadges ?? [] {
             badgeRow.addArrangedSubview(Self.badge(text, filled: MediaSource.filledBadges.contains(text)))
         }
-        if let file = detail.primarySource?.fileText {
-            badgeRow.addArrangedSubview(MediaDetailChromeView.makeCaptionLabel(file, alpha: 0.75))
+        if let source = detail.primarySource {
+            MediaDetailChromeView.fileDetailViews(source, alpha: 0.75).forEach(badgeRow.addArrangedSubview)
         }
         addVersionsButton(detail)
     }

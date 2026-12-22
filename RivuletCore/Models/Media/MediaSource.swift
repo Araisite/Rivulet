@@ -73,10 +73,10 @@ extension MediaSource {
         return badges
     }
 
-    /// "WEB-DL · H.265 · 4.31 GB · 3.3 Mb/s": release format, codec, size and average bitrate, as far as known.
+    /// ["WEB-DL", "H.265", "4.31 GB", "3.3 Mb/s"]: release format, codec, size and average bitrate, as far as known.
     /// Size over duration first: a server's own bitrate can disagree with the size beside it
     /// (Plex named 5.4 for a 4.32 GB, 2 h 54 min file).
-    var fileText: String? {
+    var fileDetails: [String] {
         let size = fileSize.flatMap { $0 > 0 ? PlayerInfoFormat.fileSize($0) : nil }
         let average = fileSize.flatMap { $0 > 0 && duration > 0 ? Double($0) * 8 / duration : nil } ?? bitrate.map(Double.init)
         let rate = average.flatMap { bits -> String? in
@@ -86,7 +86,12 @@ extension MediaSource {
         }
         let format = ReleaseFormat.name(in: filePath) ?? ReleaseFormat.name(in: fileName)
         let codec = videoTracks.first.flatMap { VersionPicker.standardCodecName($0.codec) }
-        let parts = [format, codec, size, rate].compactMap { $0 }
+        return [format, codec, size, rate].compactMap { $0 }
+    }
+
+    /// `fileDetails` on one line; nil when nothing is known.
+    var fileText: String? {
+        let parts = fileDetails
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 

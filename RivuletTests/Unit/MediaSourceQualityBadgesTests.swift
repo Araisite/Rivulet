@@ -214,6 +214,19 @@ final class MediaSourceQualityBadgesTests: XCTestCase {
                                  videoTracks: [video], audioTracks: [], subtitleTracks: [],
                                  streamKind: .directPlay, streamURL: nil)
         XCTAssertEqual(source.fileText, "Remux · H.265 · 25 Mb/s")
+        XCTAssertEqual(source.fileDetails, ["Remux", "H.265", "25 Mb/s"])
+    }
+
+    func test_fileDetailsStyle_startsAtBadgesAndCyclesThroughAll() {
+        let defaults = UserDefaults.standard
+        let saved = defaults.string(forKey: FileDetailsStyle.key)
+        defer { defaults.set(saved, forKey: FileDetailsStyle.key) }
+        defaults.removeObject(forKey: FileDetailsStyle.key)
+        XCTAssertEqual(FileDetailsStyle.current, .badges)
+        XCTAssertEqual(FileDetailsStyle.badges.next, .text)
+        XCTAssertEqual(FileDetailsStyle.off.next, .badges)
+        defaults.set("off", forKey: FileDetailsStyle.key)
+        XCTAssertEqual(FileDetailsStyle.current, .off)
     }
 
     func test_releaseFormat_readsTheFileNameOnly() {
