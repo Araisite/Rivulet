@@ -249,9 +249,8 @@ final class PosterCell: UICollectionViewCell {
             loadingSpinner.centerXAnchor.constraint(equalTo: overlayContainer.centerXAnchor),
             loadingSpinner.centerYAnchor.constraint(equalTo: overlayContainer.centerYAnchor),
 
-            // Watched glyph shares the progress bar's bottom-left anchor.
-            watchedGlyph.leadingAnchor.constraint(equalTo: overlayContainer.leadingAnchor,
-                                                  constant: MediaProgressInfoBar.leadingInset),
+            // Watched glyph: the progress bar's mid-line, its disc as far from the left edge as from the bottom.
+            watchedGlyph.leadingAnchor.constraint(equalTo: overlayContainer.leadingAnchor, constant: 10),
             watchedGlyph.centerYAnchor.constraint(equalTo: overlayContainer.bottomAnchor,
                                                   constant: -MediaProgressInfoBar.centerFromBottom)
         ])
@@ -686,8 +685,7 @@ final class PosterCell: UICollectionViewCell {
 
     /// Fully watched → Apple-style rewatch glyph, bottom-left (same slot as the
     /// play icon + progress bar). The top-right pill is for *unwatched* shows
-    /// only, so it's hidden here. No legibility band — the glyph relies on its
-    /// own soft shadow.
+    /// only, so it's hidden here. No legibility band: the glyph has its own disc.
     private func showWatchedGlyph() {
         watchedGlyph.isHidden = false
         unwatchedBadge.text = nil

@@ -117,6 +117,8 @@ private struct MacLibraryBrowseView: View {
     @AppStorage private var sortRaw: String
     @State private var filter = LibraryFilter.none
     @State private var filterOptions = LibraryFilterOptions()
+    /// The search field; `filter.search` follows it once typing rests.
+    @State private var searchText = ""
     /// Every item's place, filled page by page as the grid scrolls, so the scroll length is the library's from the first page.
     @State private var slots = PagedSlots<MediaItem>(pageSize: Self.pageSize)
     @State private var error: String?
@@ -144,7 +146,7 @@ private struct MacLibraryBrowseView: View {
     private var sort: LibrarySortOption { LibrarySortOption(rawValue: sortRaw) ?? .titleAsc }
     private var queryKey: String { "\(sortRaw)|\(filter)" }
     private var unwatchedOnly: Bool { filter.unwatchedOnly }
-    /// Genre and Decade apply to movie and TV libraries only.
+    /// The search and every filter but Unwatched apply to movie and TV libraries only.
     private var offersGenreAndDecade: Bool { library.kind == .movies || library.kind == .shows }
     private var genreSelection: Binding<String> {
         Binding(get: { filter.genre?.id ?? "" },
@@ -153,13 +155,14 @@ private struct MacLibraryBrowseView: View {
     private var decadeSelection: Binding<Int> {
         Binding(get: { filter.decade ?? 0 }, set: { filter.decade = $0 == 0 ? nil : $0 })
     }
+    private var emptyTitle: LocalizedStringKey { filter == LibraryFilter(unwatchedOnly: true) ? "Nothing Unwatched" : "No Items" }
 
     var body: some View {
         Group {
             if slots.slots.isEmpty, let error {
                 MacErrorView(title: "Couldn't Load Library", message: error, offersDownloads: true) { await restart() }
             } else if slots.slots.isEmpty, !slots.claimedPages.isEmpty, !isFetchingFirstPage {
-                ContentUnavailableView(unwatchedOnly ? "Nothing Unwatched" : "No Items", systemImage: library.icon)
+                ContentUnavailableView(emptyTitle, systemImage: library.icon)
             } else if slots.slots.isEmpty {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
@@ -210,9 +213,23 @@ private struct MacLibraryBrowseView: View {
                                 ForEach(filterOptions.decades, id: \.self) { Text(verbatim: LibraryFilter.decadeTitle($0)).tag($0) }
                             }
                         }
+                        if !filterOptions.qualities.isEmpty {
+                            Picker("Quality", selection: $filter.quality) {
+                                Text("All").tag(LibraryQuality?.none)
+                                ForEach(filterOptions.qualities, id: \.self) { Text(verbatim: $0.title).tag(Optional($0)) }
+                            }
+                        }
+                        if !filterOptions.codecs.isEmpty {
+                            Picker("Codec", selection: $filter.codec) {
+                                Text("All").tag(String?.none)
+                                ForEach(filterOptions.codecs, id: \.self) {
+                                    Text(verbatim: VersionPicker.standardCodecName($0) ?? $0).tag(Optional($0))
+                                }
+                            }
+                        }
                     }
                 } label: {
-                    Label("Filter", systemImage: filter.isActive ? "line.3.horizontal.decrease.circle.fill"
+                    Label("Filter", systemImage: filter != filter.cleared ? "line.3.horizontal.decrease.circle.fill"
                                                                  : "line.3.horizontal.decrease")
                 }
             }
@@ -220,6 +237,14 @@ private struct MacLibraryBrowseView: View {
         .macPageRefresh { Task { await refetchLoaded() } }
         .onChange(of: filter.unwatchedOnly) { _, on in
             UserDefaults.standard.set(on, forKey: LibraryFilter.unwatchedOnlyKey(library.settingKey))
+        }
+        .modifier(LibrarySearchField(text: $searchText, title: library.title, isOffered: offersGenreAndDecade))
+        .task(id: searchText) {
+            let search = LibraryFilter.searchText(searchText)
+            guard search != filter.search else { return }
+            // Clearing the field answers at once.
+            if search != nil { try? await Task.sleep(for: .milliseconds(350)) }
+            if !Task.isCancelled { filter.search = search }
         }
         .task(id: library.id) {
             guard offersGenreAndDecade, let provider = browse.provider(for: library.providerID) else { return }
@@ -276,6 +301,21 @@ private struct MacLibraryBrowseView: View {
             guard query == queryKey else { return }
             slots.release(start)
             if !isCancellationError(error), slots.slots.isEmpty { self.error = error.localizedDescription }
+        }
+    }
+}
+
+/// The search field over a movie or TV library's grid; the rest have none.
+private struct LibrarySearchField: ViewModifier {
+    @Binding var text: String
+    let title: String
+    let isOffered: Bool
+
+    func body(content: Content) -> some View {
+        if isOffered {
+            content.searchable(text: $text, prompt: Text("Search \(title)"))
+        } else {
+            content
         }
     }
 }

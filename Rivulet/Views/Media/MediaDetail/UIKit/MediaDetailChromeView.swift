@@ -30,7 +30,8 @@ final class MediaDetailChromeView: UIView {
     private static let captionFont = UIFont.systemFont(ofSize: 25, weight: .medium)
     private static let descriptionFont = UIFont.systemFont(ofSize: 23, weight: .medium)
     private static let rolesLabelAlpha: CGFloat = 0.6
-    private static let descriptionAlpha: CGFloat = 0.5
+    /// Brighter than Apple's 0.5, which bright artwork drowns; `HeroSlideView.taglineColor` matches.
+    private static let descriptionAlpha: CGFloat = 0.75
     /// Apple's line pitches: 30 for the synopsis, 32.5 for the Starring block.
     private static let descriptionLineHeight: CGFloat = 30
     private static let castLineHeight: CGFloat = 32.5

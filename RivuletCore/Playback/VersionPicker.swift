@@ -124,7 +124,13 @@ enum VersionPicker {
         return !digits.isEmpty && digits.allSatisfy(\.isNumber)
     }
 
-    static func codecName(_ codec: String) -> String? {
+    /// `codecName`, with HEVC by its standard's name beside H.264, as file names write it.
+    nonisolated static func standardCodecName(_ codec: String) -> String? {
+        let name = codecName(codec)
+        return name == "HEVC" ? "H.265" : name
+    }
+
+    nonisolated static func codecName(_ codec: String) -> String? {
         switch codec.lowercased() {
         case "hevc", "h265": "HEVC"
         case "h264", "avc": "H.264"

@@ -26,7 +26,8 @@ final class HeroSlideView: UIView {
     static let rowSpacing: CGFloat = 18, metadataSpacing: CGFloat = 8.5
     static let metadataFont = UIFont.systemFont(ofSize: 25, weight: .medium)
     static let taglineFont = UIFont.systemFont(ofSize: 25, weight: .regular)
-    static let taglineColor = UIColor.white.withAlphaComponent(0.5)
+    /// Brighter than Apple's half white, which bright artwork drowns.
+    static let taglineColor = UIColor.white.withAlphaComponent(0.75)
     /// Apple's tagline line pitch.
     static let taglineLineHeight: CGFloat = 32
     private static let taglineStyle: NSParagraphStyle = {

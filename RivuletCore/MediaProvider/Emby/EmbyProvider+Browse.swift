@@ -90,11 +90,14 @@ extension EmbyProvider {
                 guard let id = row.id?.value, let name = row.name, !name.isEmpty else { return nil }
                 return LibraryGenre(id: id, name: name)
             },
-            decades: LibraryFilterOptions.decades(fromYears: (years.items ?? []).compactMap { $0.name.flatMap(Int.init) })
+            decades: LibraryFilterOptions.decades(fromYears: (years.items ?? []).compactMap { $0.name.flatMap(Int.init) }),
+            // Emby documents no 4K or width filter for `Items`, only these.
+            qualities: library.kind == .movies ? [.hdr, .dolbyVision] : []
         )
     }
 
-    /// The `Items` parameters for a filter: `Filters=IsUnplayed`, `GenreIds`, and a `Years` list for the decade.
+    /// The `Items` parameters for a filter: `Filters=IsUnplayed`, `GenreIds`, a `Years` list for the decade,
+    /// `ExtendedVideoTypes` (from Emby's API reference, not measured) and `SearchTerm`.
     nonisolated static func filterQuery(_ filter: LibraryFilter) -> [URLQueryItem] {
         var query: [URLQueryItem] = []
         if filter.unwatchedOnly { query.append(URLQueryItem(name: "Filters", value: "IsUnplayed")) }
@@ -102,6 +105,12 @@ extension EmbyProvider {
         if filter.decade != nil {
             query.append(URLQueryItem(name: "Years", value: filter.decadeYears.map(String.init).joined(separator: ",")))
         }
+        switch filter.quality {
+        case .hdr: query.append(URLQueryItem(name: "ExtendedVideoTypes", value: "Hdr10,Hdr10Plus,HyperLogGamma,DolbyVision"))
+        case .dolbyVision: query.append(URLQueryItem(name: "ExtendedVideoTypes", value: "DolbyVision"))
+        case .uhd4K, .hd1080, nil: break
+        }
+        if let search = filter.search { query.append(URLQueryItem(name: "SearchTerm", value: search)) }
         return query
     }
 

@@ -5,9 +5,9 @@
 //  LibraryFilter.swift
 //  Rivulet
 //
-//  What a video library page can narrow its Titles grid by: genre, decade
-//  and unwatched. Session state per library, except Unwatched, which is
-//  remembered (#618); every provider maps it onto its own query.
+//  What a video library page can narrow its Titles grid by: genre, decade,
+//  quality, codec, unwatched and a title search. Session state per library, except
+//  Unwatched, which is remembered (#618); every provider maps it onto its own query.
 //
 
 import Foundation
@@ -18,10 +18,30 @@ struct LibraryGenre: Hashable, Sendable {
     let name: String
 }
 
+/// A picture quality to narrow a library to. A server offers only what it can filter by.
+enum LibraryQuality: String, CaseIterable, Sendable {
+    case uhd4K, hd1080, hdr, dolbyVision
+
+    /// Format names, the same in every language.
+    var title: String {
+        switch self {
+        case .uhd4K: "4K"
+        case .hd1080: "1080p"
+        case .hdr: "HDR"
+        case .dolbyVision: "Dolby Vision"
+        }
+    }
+}
+
 struct LibraryFilter: Equatable, Sendable {
     var genre: LibraryGenre?
     /// First year of the decade, e.g. 1990.
     var decade: Int?
+    var quality: LibraryQuality?
+    /// The server's own name for a video codec, e.g. "hevc".
+    var codec: String?
+    /// Titles matching this text, by the server's own search; nil or trimmed text, never blank.
+    var search: String?
     var unwatchedOnly = false
     /// Favorites only: no server is asked for it (`FavoritesPage.filtered` applies it).
     var watchedOnly = false
@@ -44,7 +64,16 @@ struct LibraryFilter: Equatable, Sendable {
         defaults.set(filter.watchedOnly, forKey: watchedOnlyKey(libraryKey))
     }
 
-    var isActive: Bool { genre != nil || decade != nil || unwatchedOnly || watchedOnly }
+    var isActive: Bool { self != .none }
+
+    /// Every choice off but the search, which has a control of its own.
+    var cleared: LibraryFilter { LibraryFilter(search: search) }
+
+    /// `text` as a search: trimmed, nil when blank.
+    static func searchText(_ text: String) -> String? {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
+    }
 
     /// Every year of the decade, for servers that filter by a year list.
     var decadeYears: [Int] { decade.map { Array($0..<($0 + 10)) } ?? [] }
@@ -57,6 +86,9 @@ struct LibraryFilterOptions: Equatable, Sendable {
     var genres: [LibraryGenre] = []
     /// Decades present, newest first.
     var decades: [Int] = []
+    var qualities: [LibraryQuality] = []
+    /// Video codecs present, by the server's names.
+    var codecs: [String] = []
     /// The page can narrow to what is watched too (Favorites); a library's server has no such filter.
     var offersWatched = false
 

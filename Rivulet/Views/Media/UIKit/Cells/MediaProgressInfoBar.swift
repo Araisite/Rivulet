@@ -263,7 +263,7 @@ final class BottomInfoBlurView: UIView {
 }
 
 /// Apple-style watched glyph (`arrow.trianglehead.counterclockwise`), bottom-left in the progress
-/// bar's slot; the two never show together. A soft shadow keeps it legible without a scrim.
+/// bar's slot; the two never show together. A dark disc keeps it legible on light posters.
 @MainActor
 final class WatchedGlyphView: UIImageView {
 
@@ -271,18 +271,20 @@ final class WatchedGlyphView: UIImageView {
         super.init(frame: .zero)
         translatesAutoresizingMaskIntoConstraints = false
         isUserInteractionEnabled = false
-        contentMode = .scaleAspectFit
+        contentMode = .center
         tintColor = .white
+        backgroundColor = UIColor.black.withAlphaComponent(0.55)
+        layer.cornerRadius = Self.diameter / 2
         // `arrow.trianglehead.counterclockwise` is SF Symbols 6 (present on this
         // tvOS version — see SettingsDescriptors). Fall back defensively.
         let symbol = UIImage(systemName: "arrow.trianglehead.counterclockwise")
             ?? UIImage(systemName: "arrow.counterclockwise")
-        image = symbol?.withConfiguration(UIImage.SymbolConfiguration(pointSize: 20, weight: .semibold))
-        layer.shadowColor = UIColor.black.cgColor
-        layer.shadowOpacity = 0.5
-        layer.shadowRadius = 3
-        layer.shadowOffset = CGSize(width: 0, height: 1)
+        image = symbol?.withConfiguration(UIImage.SymbolConfiguration(pointSize: 18, weight: .semibold))
+        NSLayoutConstraint.activate([widthAnchor.constraint(equalToConstant: Self.diameter),
+                                     heightAnchor.constraint(equalToConstant: Self.diameter)])
     }
+
+    private static let diameter: CGFloat = 36
 
     required init?(coder: NSCoder) { fatalError() }
 }

@@ -94,11 +94,14 @@ final class JellyfinProvider: MediaProvider, @unchecked Sendable {
                 guard let id = item.id, let name = item.name else { return nil }
                 return LibraryGenre(id: id, name: name)
             },
-            decades: LibraryFilterOptions.decades(fromYears: filters.years ?? [])
+            decades: LibraryFilterOptions.decades(fromYears: filters.years ?? []),
+            // `Items` has no HDR or codec filter. A series has no size of its own, so movies only.
+            qualities: library.kind == .movies ? [.uhd4K, .hd1080] : []
         )
     }
 
-    /// The `Items` parameters for a filter: `filters=IsUnplayed`, `genreIds`, and a `years` list for the decade.
+    /// The `Items` parameters for a filter: `filters=IsUnplayed`, `genreIds`, a `years` list for the decade,
+    /// `is4K` or a width range, and `searchTerm`. The range takes 1440x1080 and 1920x800 in, 720p and 1440p out.
     nonisolated static func filterQuery(_ filter: LibraryFilter) -> [URLQueryItem] {
         var query: [URLQueryItem] = []
         if filter.unwatchedOnly { query.append(URLQueryItem(name: "filters", value: "IsUnplayed")) }
@@ -106,6 +109,12 @@ final class JellyfinProvider: MediaProvider, @unchecked Sendable {
         if filter.decade != nil {
             query.append(URLQueryItem(name: "years", value: filter.decadeYears.map(String.init).joined(separator: ",")))
         }
+        switch filter.quality {
+        case .uhd4K: query.append(URLQueryItem(name: "is4K", value: "true"))
+        case .hd1080: query += [URLQueryItem(name: "minWidth", value: "1400"), URLQueryItem(name: "maxWidth", value: "2000")]
+        case .hdr, .dolbyVision, nil: break
+        }
+        if let search = filter.search { query.append(URLQueryItem(name: "searchTerm", value: search)) }
         return query
     }
 

@@ -698,8 +698,8 @@ final class PlexHomeViewController: UIViewController {
     /// The Collections view. While on, `gridItems` is `libraryCollections`
     /// in server order.
     private var gridShowsCollections = false
-    /// Genre, Decade and Unwatched on the Titles grid of a video library, kept per library for the
-    /// session. Unwatched also persists per profile (`LibrarySettingsManager.unwatchedOnly`).
+    /// The filters and search on the Titles grid of a video library, kept per library for the
+    /// session, the search only while the page lives. Unwatched also persists per profile (`LibrarySettingsManager.unwatchedOnly`).
     private var libraryFilter = LibraryFilter.none
     private var filterOptions = LibraryFilterOptions()
     private static var sessionFilters: [String: LibraryFilter] = [:]
@@ -1602,8 +1602,11 @@ final class PlexHomeViewController: UIViewController {
             let map = mediaItemMapper()
             if case .library(let key, _) = mode {
                 let sort = gridSort.apiParameter
-                let filters = PlexProvider.filterQuery(libraryFilter, showLibrary: currentLibraryType == "show")
+                let filter = libraryFilter
+                let isShows = currentLibraryType == "show"
                 fetchPage = { start in
+                    let filters = try await PlexProvider.libraryQuery(filter, showLibrary: isShows, serverURL: serverURL,
+                                                                      authToken: token, sectionID: key, network: network)
                     let result = try await network.getLibraryItemsWithTotal(
                         serverURL: serverURL,
                         authToken: token,
@@ -1969,7 +1972,9 @@ final class PlexHomeViewController: UIViewController {
         }
         guard case .library(let key, _) = mode, filter != libraryFilter else { return }
         libraryFilter = filter
-        Self.sessionFilters[key] = filter.isActive ? filter : nil
+        var kept = filter
+        kept.search = nil
+        Self.sessionFilters[key] = kept.isActive ? kept : nil
         LibrarySettingsManager.shared.setUnwatchedOnly(filter.unwatchedOnly, for: key)
         resetGrid()
         pageZero = .loading
@@ -1978,6 +1983,21 @@ final class PlexHomeViewController: UIViewController {
         loadGridPage(containing: 0)
         loadAlphabetIndex()
         updateHomeState()
+    }
+
+    /// The keyboard for the header's Search button; an empty search clears it, Menu changes nothing.
+    private func presentLibrarySearch() {
+        guard case .library(_, let title) = mode, presentedViewController == nil else { return }
+        present(TextEntryViewController(title: String(localized: "Search \(title)"), initialText: libraryFilter.search ?? "",
+                                        submitTitle: String(localized: "Search"), onCommit: { [weak self] in
+            self?.searchLibrary($0)
+        }), animated: true)
+    }
+
+    private func searchLibrary(_ text: String) {
+        var filter = libraryFilter
+        filter.search = LibraryFilter.searchText(text)
+        applyFilter(filter)
     }
 
     /// The Hero switch as of the last Favorites snapshot; nil before the first.
@@ -2081,7 +2101,7 @@ final class PlexHomeViewController: UIViewController {
         walk(collectionView)
     }
 
-    /// Fetches the genres and decades once per page; the menu shows the Unwatched toggle until they land.
+    /// Fetches the filter choices once per page; the menu shows the Unwatched toggle until they land.
     private func loadFilterOptions() {
         guard case .library(let key, _) = mode else { return }
         let fetch: () async throws -> LibraryFilterOptions
@@ -3606,7 +3626,10 @@ final class PlexHomeViewController: UIViewController {
                 onShuffle: shuffleLibrary.map { library in { [weak self] in
                     guard let self else { return }
                     ShufflePlayback.shuffle(library, from: self)
-                } }
+                } },
+                search: libraryFilter.search,
+                onSearch: offersFilters && !favoritesPage ? { [weak self] in self?.presentLibrarySearch() } : nil,
+                onClearSearch: { [weak self] in self?.searchLibrary("") }
             )
             return cell
 
@@ -5692,13 +5715,26 @@ final class PlexHomeViewController: UIViewController {
         }
     }
 
+    /// A library's slides with those Home's hero shows moved to the end: both start from the same
+    /// trending titles, and the page would open on the slide just seen on Home.
+    private func homeSlidesLast(_ items: [PlexMetadata]) -> [PlexMetadata] {
+        guard case .library = mode else { return items }
+        return Self.homeSlidesLast(items, home: dataStore.getCachedHeroItems(forLibrary: "home") ?? [])
+    }
+
+    nonisolated static func homeSlidesLast(_ items: [PlexMetadata], home: [PlexMetadata]) -> [PlexMetadata] {
+        let onHome = Set(home.compactMap(\.ratingKey))
+        let isOnHome = { (item: PlexMetadata) in item.ratingKey.map(onHome.contains) ?? false }
+        return items.filter { !isOnHome($0) } + items.filter(isOnHome)
+    }
+
     private func computeHubBackedHero(from hubs: [PlexHub]) -> [PlexMetadata] {
         // Filter first, cap second: capping first would let hidden-library
         // items consume the hero's 20 slots and starve the visible ones.
         func eligible(_ items: [PlexMetadata]) -> [PlexMetadata] {
             let shown = heroItemsVisibleOnHome(items).filter { $0.ratingKey != nil }
             let unwatched = shown.filter { !$0.isWatched }
-            return Array((unwatched.isEmpty ? shown : unwatched).prefix(Self.heroItemCap))
+            return Array(homeSlidesLast(unwatched.isEmpty ? shown : unwatched).prefix(Self.heroItemCap))
         }
 
         let curatedKeywords = ["recommended", "promoted", "featured", "spotlight"]
@@ -5712,11 +5748,14 @@ final class PlexHomeViewController: UIViewController {
             if !candidates.isEmpty { return candidates }
         }
 
-        if let firstHub = hubs.first(where: { !Self.isRecentlyAdded($0) && ($0.Metadata?.isEmpty == false) }),
-           let items = firstHub.Metadata, !items.isEmpty {
-            return eligible(items)
-        }
-        return []
+        let rows = hubs.filter { !Self.isRecentlyAdded($0) }.compactMap(\.Metadata).filter { !$0.isEmpty }
+        guard let first = rows.first else { return [] }
+        guard case .library = mode else { return eligible(first) }
+        // A library reads every row: its first is Continue Watching, which Home's hero shows too.
+        var seen = Set<String>()
+        return eligible(rows.joined().filter { item in
+            item.type != "collection" && item.type != "playlist" && item.ratingKey.map { seen.insert($0).inserted } == true
+        })
     }
 
     /// Up to `cap` owned library items from TMDB trending. `type == nil` (Home) interleaves movies and
@@ -5864,7 +5903,7 @@ final class PlexHomeViewController: UIViewController {
             resolveHeroWithHubFallback(cacheKey: cacheKey)
             return
         }
-        let curated = heroItemsVisibleOnHome(found)
+        let curated = homeSlidesLast(heroItemsVisibleOnHome(found))
         guard curated.count >= Self.heroTMDBMinMatches else {
             homeUIKitLog.debug("[Hero] upgradeHeroFromTMDB bailed: only \(curated.count, privacy: .public) matches (need \(Self.heroTMDBMinMatches, privacy: .public))")
             // A later index generation may yield enough matches; allow re-run.

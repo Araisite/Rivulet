@@ -5,8 +5,8 @@
 //  PlexLibraryFilterValues.swift
 //  Rivulet
 //
-//  `/library/sections/{id}/genre` and `/decade`: the values a section's `/all` accepts as
-//  `genre=<key>` and `decade=<key>`.
+//  `/library/sections/{id}/genre`, `/decade`, `/resolution` and `/videoCodec`: the values a section's
+//  `/all` accepts as `genre=<key>` and so on. `/filters` lists the fields themselves, keyed by path.
 //
 
 import Foundation
@@ -40,11 +40,23 @@ nonisolated struct PlexFilterValueContainer: Decodable, Sendable {
 }
 
 extension LibraryFilterOptions {
-    /// Plex's genre and decade lists as options. A decade key that is not a number is dropped.
-    nonisolated init(plexGenres genres: [PlexFilterValue], decades: [PlexFilterValue]) {
+    /// Plex's lists as options. A decade key that is not a number is dropped, and so is a codec with no name.
+    nonisolated init(plexGenres genres: [PlexFilterValue], decades: [PlexFilterValue], fields: [PlexFilterValue] = [],
+                     resolutions: [PlexFilterValue] = [], codecs: [PlexFilterValue] = []) {
+        let fieldNames = Set(fields.compactMap { $0.key.split(separator: "/").last?.split(separator: "?").first.map(String.init) })
+        let sizes = Set(resolutions.map { $0.key.lowercased() })
         self.init(
             genres: genres.map { LibraryGenre(id: $0.key, name: $0.title) },
-            decades: decades.compactMap { Int($0.key) }.sorted(by: >)
+            decades: decades.compactMap { Int($0.key) }.sorted(by: >),
+            qualities: LibraryQuality.allCases.filter { quality in
+                switch quality {
+                case .uhd4K: sizes.contains("4k")
+                case .hd1080: sizes.contains("1080")
+                case .hdr: fieldNames.contains("hdr")
+                case .dolbyVision: fieldNames.contains("dovi")
+                }
+            },
+            codecs: codecs.map(\.key).filter { VersionPicker.standardCodecName($0) != nil }
         )
     }
 }

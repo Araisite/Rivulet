@@ -102,11 +102,27 @@ final class PlexProvider: MediaProvider, @unchecked Sendable {
     ) async throws -> (items: [PlexMetadata], totalSize: Int?) {
         try await networkManager.getLibraryItemsWithTotal(
             serverURL: serverURL, authToken: authToken, sectionId: sectionID, start: start, size: size, sort: sort,
-            followCollectionMode: followCollections, filters: Self.filterQuery(filter, showLibrary: kind == .shows)
+            followCollectionMode: followCollections,
+            filters: Self.libraryQuery(filter, showLibrary: kind == .shows, serverURL: serverURL, authToken: authToken,
+                                       sectionID: sectionID, network: networkManager)
         )
     }
 
-    /// `/all`'s unwatched, `genre` (tag id) and `decade` (first year) parameters. A show's `unwatched`
+    /// `filterQuery` with the search resolved to the titles it finds (`id=`), so it sorts, pages and
+    /// combines with the other filters. Not `/all`'s own `title=`: it matches the start of a word only, so
+    /// "odyssee" misses "L'Odyssée" and "spider man" misses "Spider-Man" (measured on PMS 1.43).
+    nonisolated static func libraryQuery(_ filter: LibraryFilter, showLibrary: Bool, serverURL: String, authToken: String,
+                                         sectionID: String, network: PlexNetworkManager = .shared) async throws -> [URLQueryItem] {
+        let query = filterQuery(filter, showLibrary: showLibrary)
+        guard let search = filter.search else { return query }
+        let hubs = try await PlexHubSearch.fetch(search, serverURL: serverURL, token: authToken, sectionID: sectionID, network: network)
+        let keys = PlexHubSearch.titleKeys(hubs, type: showLibrary ? "show" : "movie", sectionID: sectionID)
+        // No item has id 0; without an `id` the whole library would answer.
+        return query + [URLQueryItem(name: "id", value: keys.isEmpty ? "0" : keys.joined(separator: ","))]
+    }
+
+    /// `/all`'s unwatched, `genre` (tag id), `decade` (first year), `resolution`, `hdr`, `dovi` and `videoCodec`
+    /// parameters; on a show library the last four read its episodes. A show's `unwatched`
     /// reads the show's own view count, so a show marked watched elsewhere passes; `unwatchedLeaves` counts episodes (#673).
     nonisolated static func filterQuery(_ filter: LibraryFilter, showLibrary: Bool) -> [URLQueryItem] {
         var query: [URLQueryItem] = []
@@ -115,6 +131,14 @@ final class PlexProvider: MediaProvider, @unchecked Sendable {
         }
         if let genre = filter.genre { query.append(URLQueryItem(name: "genre", value: genre.id)) }
         if let decade = filter.decade { query.append(URLQueryItem(name: "decade", value: "\(decade)")) }
+        switch filter.quality {
+        case .uhd4K: query.append(URLQueryItem(name: "resolution", value: "4k"))
+        case .hd1080: query.append(URLQueryItem(name: "resolution", value: "1080"))
+        case .hdr: query.append(URLQueryItem(name: "hdr", value: "1"))
+        case .dolbyVision: query.append(URLQueryItem(name: "dovi", value: "1"))
+        case nil: break
+        }
+        if let codec = filter.codec { query.append(URLQueryItem(name: "videoCodec", value: codec)) }
         return query
     }
 

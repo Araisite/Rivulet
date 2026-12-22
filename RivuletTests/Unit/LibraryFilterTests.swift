@@ -47,7 +47,57 @@ final class LibraryFilterTests: XCTestCase {
         XCTAssertEqual(LibraryFilterOptions.decades(fromYears: [1991, 1997, 2005, 2025, 0]), [2020, 2000, 1990])
     }
 
+    func test_searchTextIsTrimmedAndNeverBlank() {
+        XCTAssertEqual(LibraryFilter.searchText("  spider man "), "spider man")
+        XCTAssertNil(LibraryFilter.searchText("  "))
+    }
+
+    func test_clearedKeepsOnlyTheSearch() {
+        let all = LibraryFilter(genre: LibraryGenre(id: "g1", name: "Action"), decade: 1990, quality: .hdr, codec: "av1",
+                                search: "spider", unwatchedOnly: true)
+        XCTAssertEqual(all.cleared, LibraryFilter(search: "spider"))
+        XCTAssertTrue(all.cleared.isActive)
+        XCTAssertEqual(LibraryFilterMenu.summary(all), "Action · \(LibraryFilter.decadeTitle(1990)) · HDR · AV1 · \(String(localized: "Unwatched"))")
+        XCTAssertNil(LibraryFilterMenu.summary(LibraryFilter(search: "spider")), "the Search button names the search")
+    }
+
     // MARK: - Plex
+
+    func test_plex_qualityAndCodecQuery() {
+        func query(_ filter: LibraryFilter) -> [String: String] { dict(PlexProvider.filterQuery(filter, showLibrary: false)) }
+        XCTAssertEqual(query(LibraryFilter(quality: .uhd4K)), ["resolution": "4k"])
+        XCTAssertEqual(query(LibraryFilter(quality: .hd1080)), ["resolution": "1080"])
+        XCTAssertEqual(query(LibraryFilter(quality: .hdr)), ["hdr": "1"])
+        XCTAssertEqual(query(LibraryFilter(quality: .dolbyVision, codec: "hevc")), ["dovi": "1", "videoCodec": "hevc"])
+    }
+
+    /// Plex answers a filter it does not know with the whole library, so only listed ones are offered.
+    func test_plex_offersOnlyTheQualitiesTheServerLists() {
+        func value(_ key: String) -> PlexFilterValue { PlexFilterValue(key: key, title: key) }
+        let options = LibraryFilterOptions(
+            plexGenres: [], decades: [],
+            fields: ["/library/sections/2/genre", "/library/sections/2/hdr", "/library/sections/2/dovi?type=1"].map(value),
+            resolutions: ["4k", "1080", "sd"].map(value), codecs: ["av1", "hevc", ""].map(value))
+        XCTAssertEqual(options.qualities, [.uhd4K, .hd1080, .hdr, .dolbyVision])
+        XCTAssertEqual(options.codecs, ["av1", "hevc"])
+        let old = LibraryFilterOptions(plexGenres: [], decades: [], resolutions: ["1080"].map(value))
+        XCTAssertEqual(old.qualities, [.hd1080])
+    }
+
+    func test_plex_searchKeysAreThisLibrarysTitleMatches() {
+        func item(_ key: String, _ type: String, section: Int) -> PlexMetadata {
+            var meta = PlexMetadata()
+            meta.ratingKey = key; meta.type = type; meta.librarySectionID = section
+            return meta
+        }
+        let hubs = [
+            PlexHubSearch.Hub(type: "movie", metadata: [item("1", "movie", section: 2), item("2", "movie", section: 7),
+                                                        item("3", "movie", section: 2), item("4", "movie", section: 2)],
+                              reasons: [nil, nil, "director", "originalTitle"]),
+            PlexHubSearch.Hub(type: "show", metadata: [item("5", "show", section: 2)])
+        ]
+        XCTAssertEqual(PlexHubSearch.titleKeys(hubs, type: "movie", sectionID: "2"), ["1", "4"])
+    }
 
     func test_plex_filterQuery() {
         XCTAssertEqual(dict(PlexProvider.filterQuery(filter, showLibrary: false)), ["unwatched": "1", "genre": "g1", "decade": "1990"])
@@ -123,6 +173,12 @@ final class LibraryFilterTests: XCTestCase {
         XCTAssertEqual(JellyfinProvider.filterQuery(.none), [])
     }
 
+    func test_jellyfin_qualityAndSearchQuery() {
+        XCTAssertEqual(dict(JellyfinProvider.filterQuery(LibraryFilter(quality: .uhd4K, search: "heat"))),
+                       ["is4K": "true", "searchTerm": "heat"])
+        XCTAssertEqual(dict(JellyfinProvider.filterQuery(LibraryFilter(quality: .hd1080))), ["minWidth": "1400", "maxWidth": "2000"])
+    }
+
     func test_jellyfin_itemsSendsTheFilter() async throws {
         jellyfinServer.respond("/Items", body: #"{"Items":[],"TotalRecordCount":0}"#)
         _ = try await jellyfin().items(in: library(.movies, id: "lib-m", providerID: "jellyfin:srv"), sort: .titleAsc,
@@ -167,6 +223,13 @@ final class LibraryFilterTests: XCTestCase {
                        ["Filters": "IsUnplayed", "GenreIds": "g1",
                         "Years": "1990,1991,1992,1993,1994,1995,1996,1997,1998,1999"])
         XCTAssertEqual(EmbyProvider.filterQuery(.none), [])
+    }
+
+    func test_emby_qualityAndSearchQuery() {
+        XCTAssertEqual(dict(EmbyProvider.filterQuery(LibraryFilter(quality: .dolbyVision, search: "heat"))),
+                       ["ExtendedVideoTypes": "DolbyVision", "SearchTerm": "heat"])
+        XCTAssertEqual(dict(EmbyProvider.filterQuery(LibraryFilter(quality: .hdr))),
+                       ["ExtendedVideoTypes": "Hdr10,Hdr10Plus,HyperLogGamma,DolbyVision"])
     }
 
     func test_emby_itemsSendsTheFilter() async throws {

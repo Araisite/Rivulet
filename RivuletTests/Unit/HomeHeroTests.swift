@@ -240,6 +240,16 @@ final class HomeHeroTests: XCTestCase {
     }
 
     @MainActor
+    func test_homeSlidesLast_opensALibraryOnSomethingHomeDoesNotShow() {
+        func order(_ items: [String], home: [String]) -> [String] {
+            PlexHomeViewController.homeSlidesLast(items.map(meta), home: home.map(meta)).compactMap(\.ratingKey)
+        }
+        XCTAssertEqual(order(["a", "b", "c", "d"], home: ["a", "c"]), ["b", "d", "a", "c"])
+        XCTAssertEqual(order(["a", "b"], home: ["b", "a"]), ["a", "b"], "all on Home: unchanged")
+        XCTAssertEqual(order(["a", "b"], home: []), ["a", "b"])
+    }
+
+    @MainActor
     func test_mergedHero_swapsWhenTheSlideIsGone_andKeepsItWhenItStands() {
         XCTAssertEqual(merged(["a", "b"], 0, ["x", "y"], stands: false).keys, ["x", "y"], "deleted or watched: swap")
         let kept = merged(["a", "b"], 1, ["x", "y"], stands: true)

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2025-2026 Bain Gurley
 
-//  The library grid's header: title and item count on the left, Shuffle and the Sort, Filter
+//  The library grid's header: title and item count on the left, Search, Shuffle and the Sort, Filter
 //  and View (Titles, Collections, Folders) menu buttons on the right. Only the buttons take focus.
 //  Up from the grid reaches them from every column; Down from a row above, only from over them.
 
@@ -60,7 +60,7 @@ enum LibraryViewMode: String {
 
 // MARK: - LibraryFilterMenu
 
-/// The Filter button's menu: Genre and Decade submenus (All first), an Unwatched Only toggle,
+/// The Filter button's menu: Genre, Decade, Quality and Codec submenus (All first), an Unwatched Only toggle,
 /// where the page offers it (Favorites) a Watched Only one, and Clear Filters while any is on.
 enum LibraryFilterMenu {
     /// The Filter button's label while a filter is on, e.g. "Action · 1990s · Unwatched"; nil when none is.
@@ -68,6 +68,8 @@ enum LibraryFilterMenu {
         var parts: [String] = []
         if let genre = filter.genre { parts.append(genre.name) }
         if let decade = filter.decade { parts.append(LibraryFilter.decadeTitle(decade)) }
+        if let quality = filter.quality { parts.append(quality.title) }
+        if let codec = filter.codec.flatMap(VersionPicker.standardCodecName) { parts.append(codec) }
         if filter.unwatchedOnly { parts.append(String(localized: "Unwatched")) }
         if filter.watchedOnly { parts.append(String(localized: "Watched")) }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
@@ -98,6 +100,28 @@ enum LibraryFilterMenu {
             }
             children.append(UIMenu(title: String(localized: "Decade"), children: [all] + decades))
         }
+        if !options.qualities.isEmpty {
+            let all = UIAction(title: String(localized: "All"), state: filter.quality == nil ? .on : .off) { _ in
+                var next = filter; next.quality = nil; change(next)
+            }
+            let qualities = options.qualities.map { quality in
+                UIAction(title: quality.title, state: filter.quality == quality ? .on : .off) { _ in
+                    var next = filter; next.quality = quality; change(next)
+                }
+            }
+            children.append(UIMenu(title: String(localized: "Quality"), children: [all] + qualities))
+        }
+        if !options.codecs.isEmpty {
+            let all = UIAction(title: String(localized: "All"), state: filter.codec == nil ? .on : .off) { _ in
+                var next = filter; next.codec = nil; change(next)
+            }
+            let codecs = options.codecs.map { codec in
+                UIAction(title: VersionPicker.standardCodecName(codec) ?? codec, state: filter.codec == codec ? .on : .off) { _ in
+                    var next = filter; next.codec = codec; change(next)
+                }
+            }
+            children.append(UIMenu(title: String(localized: "Codec"), children: [all] + codecs))
+        }
         children.append(UIAction(title: String(localized: "Unwatched Only"), state: filter.unwatchedOnly ? .on : .off) { _ in
             var next = filter; next.unwatchedOnly.toggle(); next.watchedOnly = false; change(next)
         })
@@ -106,9 +130,9 @@ enum LibraryFilterMenu {
                 var next = filter; next.watchedOnly.toggle(); next.unwatchedOnly = false; change(next)
             })
         }
-        if filter.isActive {
+        if filter != filter.cleared {
             let clear = UIAction(title: String(localized: "Clear Filters"), image: UIImage(systemName: "xmark")) { _ in
-                change(LibraryFilter.none)
+                change(filter.cleared)
             }
             children.append(UIMenu(options: .displayInline, children: [clear]))
         }
@@ -199,6 +223,8 @@ final class SortButton: UIButton {
             sortLabel.leadingAnchor.constraint(equalTo: iconView.trailingAnchor, constant: HeroPillButton.iconGap),
             sortLabel.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -pad),
             sortLabel.centerYAnchor.constraint(equalTo: centerYAnchor),
+            // Several filters or a long search cut off here, before they push out the library's name.
+            sortLabel.widthAnchor.constraint(lessThanOrEqualToConstant: 360),
         ])
     }
 
@@ -298,8 +324,16 @@ final class MediaLibrarySortControl: UICollectionViewCell {
     }()
     private var onShuffle: (() -> Void)?
 
+    /// Searches this library's titles. While a search is on it names it and opens a menu to change or clear it.
+    private let searchButton: SortButton = {
+        let b = SortButton()
+        b.translatesAutoresizingMaskIntoConstraints = false
+        return b
+    }()
+    private var onSearch: (() -> Void)?
+
     /// Right to left. View stays pinned to the edge, so it never moves under focus when others hide.
-    private var buttons: [SortButton] { [viewButton, filterButton, sortButton, shuffleButton] }
+    private var buttons: [SortButton] { [viewButton, filterButton, sortButton, shuffleButton, searchButton] }
     /// The visible buttons in a row from the trailing edge, and the title and guide stopping short of them.
     /// Not a UIStackView: its hiding constraint (width 0, required) fights SortButton's required
     /// internal padding and logs a conflict each toggle.
@@ -323,6 +357,10 @@ final class MediaLibrarySortControl: UICollectionViewCell {
             button.isReachable = { [weak self] in self?.buttonsReachable() ?? true }
         }
         shuffleButton.addAction(UIAction { [weak self] _ in self?.onShuffle?() }, for: .primaryActionTriggered)
+        searchButton.addAction(UIAction { [weak self] _ in
+            guard let self, !self.searchButton.showsMenuAsPrimaryAction else { return }
+            self.onSearch?()
+        }, for: .primaryActionTriggered)
     }
 
     @available(*, unavailable)
@@ -383,7 +421,8 @@ final class MediaLibrarySortControl: UICollectionViewCell {
     /// buttons hide, which also takes them out of the focus graph.
     func configure(title: String, count: Int, sortName: String, sortMenu: UIMenu,
                    view: LibraryViewMode, viewMenu: UIMenu?, filterMenu: UIMenu? = nil, filterSummary: String? = nil,
-                   leadsPage: Bool = false, onShuffle: (() -> Void)? = nil) {
+                   leadsPage: Bool = false, onShuffle: (() -> Void)? = nil,
+                   search: String? = nil, onSearch: (() -> Void)? = nil, onClearSearch: (() -> Void)? = nil) {
         titleLabel.text = title
         countLabel.text = view == .collections ? String(localized: "\(count) collections") : String(localized: "\(count) items")
         sortButton.configure(sortName: sortName)
@@ -395,6 +434,14 @@ final class MediaLibrarySortControl: UICollectionViewCell {
         self.onShuffle = onShuffle
         shuffleButton.isHidden = sortButton.isHidden || onShuffle == nil
         viewButton.configure(view: view, menu: viewMenu)
+        self.onSearch = onSearch
+        searchButton.configure(sortName: search ?? String(localized: "Search"), symbol: "magnifyingglass")
+        searchButton.menu = search == nil ? nil : UIMenu(children: [
+            UIAction(title: String(localized: "New Search"), image: UIImage(systemName: "magnifyingglass")) { _ in onSearch?() },
+            UIAction(title: String(localized: "Clear Search"), image: UIImage(systemName: "xmark")) { _ in onClearSearch?() }
+        ])
+        searchButton.showsMenuAsPrimaryAction = search != nil
+        searchButton.isHidden = sortButton.isHidden || onSearch == nil
         self.leadsPage = leadsPage
         layoutButtonRow()
     }
@@ -420,6 +467,6 @@ final class MediaLibrarySortControl: UICollectionViewCell {
     // this section rather than skipping past it entirely). A hidden sort button
     // is not focusable, so a programmatic request falls through to the View button.
     override var preferredFocusEnvironments: [UIFocusEnvironment] {
-        [sortButton, viewButton, filterButton, shuffleButton]
+        [sortButton, viewButton, filterButton, shuffleButton, searchButton]
     }
 }

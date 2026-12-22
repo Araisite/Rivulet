@@ -44,12 +44,14 @@ nonisolated enum PlexHubSearch {
         return Answer(hits: hits, music: parsed.music)
     }
 
-    static func fetch(_ query: String, serverURL: String, token: String,
+    /// `sectionID` puts that library's hits first; other libraries still answer after them.
+    static func fetch(_ query: String, serverURL: String, token: String, sectionID: String? = nil,
                       network: PlexNetworkManager = .shared) async throws -> [Hub] {
         guard var components = URLComponents(string: "\(serverURL)/hubs/search") else { throw PlexAPIError.invalidURL }
         components.queryItems = [URLQueryItem(name: "query", value: query),
                                  URLQueryItem(name: "limit", value: String(hubLimit)),
                                  URLQueryItem(name: "includeCollections", value: "1")]
+        if let sectionID { components.queryItems?.append(URLQueryItem(name: "sectionId", value: sectionID)) }
         guard let url = components.url else { throw PlexAPIError.invalidURL }
         let container: Container = try await network.request(url, headers: network.plexHeaders(authToken: token))
         return container.MediaContainer.Hub ?? []
@@ -152,6 +154,16 @@ nonisolated enum PlexHubSearch {
         parsed.shelves = collections(hubs, query: query, visibleSections: visibleSections)
             + genres(hubs, query: query, visibleSections: visibleSections)
         return parsed
+    }
+
+    /// The rating keys of one library's movies or shows whose title matched.
+    static func titleKeys(_ hubs: [Hub], type: String, sectionID: String) -> [String] {
+        var seen = Set<String>()
+        return hubs.flatMap { Array(zip($0.metadata, $0.reasons)) }.compactMap { meta, reason in
+            guard meta.type == type, reason.map(titleReasons.contains) ?? true, let key = meta.ratingKey,
+                  meta.librarySectionID.map({ String($0) == sectionID }) ?? true, seen.insert(key).inserted else { return nil }
+            return key
+        }
     }
 
     /// Actors then directors, each tag once (it repeats per library) and each name once (the

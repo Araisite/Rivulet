@@ -1016,6 +1016,11 @@ one from the sidebar pill's band; it shows only at the top of the page, and `pag
 and Down between it and the content. Browse is one long grid, so its first row counts as the top
 (`topRowCount`): Menu from a later row returns there, and Menu from there opens the sidebar.
 
+The header's Search and Filter are one `LibraryFilter`, on every server and app. On Plex the search runs
+through `/hubs/search` and narrows `/all` by `id=`: `/all`'s own `title=` misses "odyssee" and "spider man".
+Plex answers an unknown filter with the whole library, so a filter is offered only when `/filters` lists it.
+Codec is Plex only; Jellyfin has no HDR filter, and Emby offers HDR and Dolby Vision from its API reference, unmeasured.
+
 ### Photos
 
 A photo library (Plex section type `photo`, Jellyfin `photos`, or `homevideos` holding at least

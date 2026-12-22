@@ -85,8 +85,8 @@ extension MediaSource {
             return megabits.formatted(.number.precision(.fractionLength(0...1))) + " Mb/s"
         }
         let format = ReleaseFormat.name(in: filePath) ?? ReleaseFormat.name(in: fileName)
-        let codec = videoTracks.first.flatMap { VersionPicker.codecName($0.codec) }
-        let parts = [format, codec == "HEVC" ? "H.265" : codec, size, rate].compactMap { $0 }
+        let codec = videoTracks.first.flatMap { VersionPicker.standardCodecName($0.codec) }
+        let parts = [format, codec, size, rate].compactMap { $0 }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 

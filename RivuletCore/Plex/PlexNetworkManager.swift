@@ -583,7 +583,8 @@ class PlexNetworkManager: NSObject, @unchecked Sendable {
         return container.MediaContainer.Directory ?? []
     }
 
-    /// The genres and decades a section's `/all` can be filtered by (`genre=`, `decade=`).
+    /// What a section's `/all` can be filtered by: genres, decades, and the qualities and codecs present.
+    /// Plex ignores a filter it does not know and answers with everything, so only what it lists is offered.
     func getLibraryFilterOptions(serverURL: String, authToken: String, sectionId: String) async throws -> LibraryFilterOptions {
         func values(_ field: String) async throws -> [PlexFilterValue] {
             guard let url = URL(string: "\(serverURL)/library/sections/\(sectionId)/\(field)") else {
@@ -594,7 +595,12 @@ class PlexNetworkManager: NSObject, @unchecked Sendable {
         }
         async let genres = values("genre")
         async let decades = values("decade")
-        return try await LibraryFilterOptions(plexGenres: genres, decades: decades)
+        // These three are extras: a server without them still offers Genre and Decade.
+        async let fields = try? values("filters")
+        async let resolutions = try? values("resolution")
+        async let codecs = try? values("videoCodec")
+        return try await LibraryFilterOptions(plexGenres: genres, decades: decades, fields: fields ?? [],
+                                              resolutions: resolutions ?? [], codecs: codecs ?? [])
     }
 
     /// Get item metadata by rating key
