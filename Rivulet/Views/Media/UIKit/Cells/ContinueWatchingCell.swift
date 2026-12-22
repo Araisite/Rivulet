@@ -144,7 +144,7 @@ final class ContinueWatchingCell: UICollectionViewCell {
     /// The title line for `item`, or none when nil; call after `configure`. An episode's line is its
     /// own title, under the show's logo. A movie's title replaces its logo: one line per card.
     func setCaption(for item: MediaItem?) {
-        caption.set(item?.title, space: MediaRowMetrics.posterTitleSpace)
+        caption.set(item?.title)
         titleLogoView.isHidden = item != nil && item?.kind != .episode
     }
 

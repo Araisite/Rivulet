@@ -72,6 +72,21 @@ extension MediaSource {
         return badges
     }
 
+    /// "4.31 GB · 3.3 Mb/s", the file's size and average bitrate; nil when the server sent neither.
+    /// Size over duration first: a server's own bitrate can disagree with the size beside it
+    /// (Plex named 5.4 for a 4.32 GB, 2 h 54 min file).
+    var fileText: String? {
+        let size = fileSize.flatMap { $0 > 0 ? PlayerInfoFormat.fileSize($0) : nil }
+        let average = fileSize.flatMap { $0 > 0 && duration > 0 ? Double($0) * 8 / duration : nil } ?? bitrate.map(Double.init)
+        let rate = average.flatMap { bits -> String? in
+            guard bits > 0 else { return nil }
+            let megabits = max(0.1, bits / 1_000_000)
+            return megabits.formatted(.number.precision(.fractionLength(0...1))) + " Mb/s"
+        }
+        let parts = [size, rate].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
     /// Drawn filled, as Apple draws its definition and HDR badges; CC, SDH and AD stay outlined.
     /// DV and Atmos are logos in Apple's row, so ours stay outlined text.
     static let filledBadges: Set<String> = ["4K", "HD", "HDR", "HDR10+", "HLG"]

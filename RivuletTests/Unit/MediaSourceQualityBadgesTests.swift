@@ -192,6 +192,27 @@ final class MediaSourceQualityBadgesTests: XCTestCase {
         )
     }
 
+    private func file(size: Int64?, bitrate: Int?, duration: TimeInterval = 7200) -> String? {
+        MediaSource(id: "1", container: "mkv", duration: duration, bitrate: bitrate, fileSize: size, fileName: nil,
+                    videoResolution: "4k", videoTracks: [], audioTracks: [], subtitleTracks: [],
+                    streamKind: .directPlay, streamURL: nil).fileText
+    }
+
+    func test_fileText_namesSizeAndBitrate() {
+        let size = PlayerInfoFormat.fileSize(4_310_000_000)
+        let rate = 3.3.formatted(.number.precision(.fractionLength(0...1)))
+        // The average follows the size, whatever bitrate the server names.
+        XCTAssertEqual(file(size: 4_310_000_000, bitrate: 5_400_000, duration: 10_440), "\(size) · \(rate) Mb/s")
+        XCTAssertEqual(file(size: nil, bitrate: 25_000_000), "25 Mb/s")
+    }
+
+    func test_fileText_withoutABitrate_andWithNothingKnown() {
+        // 9 GB over two hours is 10 Mb/s.
+        XCTAssertEqual(file(size: 9_000_000_000, bitrate: nil), "\(PlayerInfoFormat.fileSize(9_000_000_000)) · 10 Mb/s")
+        XCTAssertNil(file(size: nil, bitrate: nil))
+        XCTAssertNil(file(size: 0, bitrate: 0))
+    }
+
     func test_dolbyVisionWithHDR10Plus_showsBoth() {
         XCTAssertEqual(source(range: .dolbyVision(profile: 8), hdr10Plus: true).qualityBadges(), ["4K", "DV", "HDR10+"])
     }

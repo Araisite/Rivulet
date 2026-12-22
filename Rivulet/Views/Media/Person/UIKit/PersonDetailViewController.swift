@@ -356,7 +356,7 @@ final class PersonDetailViewController: UIViewController {
             if indexPath.item < entries.count {
                 let item = entries[indexPath.item].item
                 poster.configure(item: item)
-                poster.setCaption(for: MediaRowMetrics.showsPosterTitles ? item : nil)
+                poster.setCaption(MediaRowMetrics.showsPosterTitles ? PosterCaption.text(for: item) : nil)
             }
             return poster
         }

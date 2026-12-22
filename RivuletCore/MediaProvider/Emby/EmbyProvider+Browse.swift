@@ -19,9 +19,6 @@ extension EmbyProvider {
         + "ParentId,ChildCount,RecursiveItemCount,CommunityRating,OfficialRating,Overview,"
         + "UserDataPlayCount,UserDataLastPlayedDate,Genres,ProviderIds"
     static let listFields = URLQueryItem(name: "Fields", value: listFieldNames)
-    /// A movie library's grid also names each file's quality and size. Kept off every other list:
-    /// sources bring all their streams along.
-    static let movieListFields = URLQueryItem(name: "Fields", value: listFieldNames + ",MediaSources")
     /// `ProviderIds` is absent on lists unless asked for (cross-server identity, trending); `listFields` asks for it too.
     static let identityFields = listFields
     /// Detail needs no Fields for its sources, people or chapters; these three are the extras.
@@ -76,8 +73,7 @@ extension EmbyProvider {
     }
 
     func items(in library: MediaLibrary, sort: SortOption, filter: LibraryFilter, page: Page) async throws -> PagedResult<MediaItem> {
-        try await listing(libraryQuery(library, sort: sort, filter: filter), page: page,
-                          fields: library.kind == .movies ? Self.movieListFields : Self.listFields)
+        try await listing(libraryQuery(library, sort: sort, filter: filter), page: page)
     }
 
     /// Genres by item id (`GenreIds`) and the years present (`Years`, rows with a name only), grouped
@@ -146,11 +142,11 @@ extension EmbyProvider {
         }
     }
 
-    private func listing(_ query: [URLQueryItem], page: Page, fields: URLQueryItem = listFields) async throws -> PagedResult<MediaItem> {
+    private func listing(_ query: [URLQueryItem], page: Page) async throws -> PagedResult<MediaItem> {
         let result = try await self.query(query + [
             URLQueryItem(name: "StartIndex", value: "\(page.offset)"),
             URLQueryItem(name: "Limit", value: "\(page.limit)"),
-            fields
+            Self.listFields
         ])
         let items = map(result.items)
         let total = result.totalRecordCount ?? items.count

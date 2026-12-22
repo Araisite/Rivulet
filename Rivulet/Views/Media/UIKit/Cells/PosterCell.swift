@@ -324,10 +324,8 @@ final class PosterCell: UICollectionViewCell {
         revealTrailingBadges(isFocused)
     }
 
-    /// The lines under the poster (`PosterCaption.set`); call after `configure`.
-    func setCaption(_ text: String?, details: String? = nil) { caption.set(text, details: details) }
-    /// `item`'s title and details, or no caption row when nil.
-    func setCaption(for item: MediaItem?) { setCaption(item.map(PosterCaption.text(for:)), details: item?.tileDetails) }
+    /// The title line (`PosterCaption.set`); call after `configure`.
+    func setCaption(_ text: String?) { caption.set(text) }
 
     /// Names the item's server; call after `configure` (which never adds one).
     func setSourceBadge(_ text: String?) { sourceBadge.text = text }

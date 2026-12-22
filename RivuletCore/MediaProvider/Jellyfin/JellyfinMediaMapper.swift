@@ -170,24 +170,9 @@ enum JellyfinMediaMapper {
             parentArtwork: parentArtwork,
             grandparentArtwork: grandparentArtwork,
             versionCount: dto.mediaSourceCount,
-            file: fileSummary(dto.mediaSources),
             genres: (dto.genres ?? []).isEmpty ? nil : dto.genres,
             externalIDs: externalIDs(dto.providerIds).nilIfEmpty
         )
-    }
-
-    /// The version that plays by default. A list carries sources only when it asked for `MediaSources`.
-    private static func fileSummary(_ sources: [JFMediaSource]?) -> MediaFileSummary? {
-        guard let sources else { return nil }
-        let keys = sources.map { source in
-            let video = (source.mediaStreams ?? []).first { $0.type == "Video" }
-            return VersionRanking.Key(
-                is3D: source.video3DFormat != nil || VersionRanking.is3D(name: source.name),
-                tier: VersionRanking.tier(label: nil, height: video?.height),
-                range: video.flatMap { videoTrack($0) }.map { VersionRanking.rangeRank($0.videoRange) } ?? 0,
-                bitrate: source.bitrate ?? 0)
-        }
-        return VersionRanking.fileSummary(keys: keys, sizes: sources.map(\.size))
     }
 
     // MARK: - Tracks

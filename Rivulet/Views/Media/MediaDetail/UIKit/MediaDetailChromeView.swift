@@ -25,6 +25,8 @@ final class MediaDetailChromeView: UIView {
     /// Apple's description cap: wider on an episode.
     private static let descriptionMaxWidth: CGFloat = 677
     private static let episodeDescriptionMaxWidth: CGFloat = 860
+    /// Room for every badge plus the file's size and bitrate; the other rows keep their own caps.
+    private static let metadataMaxWidth: CGFloat = 1200
     private static let captionFont = UIFont.systemFont(ofSize: 25, weight: .medium)
     private static let descriptionFont = UIFont.systemFont(ofSize: 23, weight: .medium)
     private static let rolesLabelAlpha: CGFloat = 0.6
@@ -131,7 +133,7 @@ final class MediaDetailChromeView: UIView {
         return s
     }()
 
-    /// Logo slot (126 pt), genre row, description and quality row, at most 860 pt wide
+    /// Logo slot (126 pt), genre row, description and quality row, at most `metadataMaxWidth` wide
     /// and content height.
     private let metadataBlock: UIStackView = {
         let s = UIStackView()
@@ -316,8 +318,7 @@ final class MediaDetailChromeView: UIView {
 
             descMaxWidth,
 
-            // 860 pt cap; height follows content.
-            metadataBlock.widthAnchor.constraint(lessThanOrEqualToConstant: Self.episodeDescriptionMaxWidth),
+            metadataBlock.widthAnchor.constraint(lessThanOrEqualToConstant: Self.metadataMaxWidth),
 
             // The action+cast row spans the full chrome width (the stack is
             // .leading now, so this must be explicit) — buttons leading, cast
@@ -1080,6 +1081,10 @@ final class MediaDetailChromeView: UIView {
         for badge in (detail?.primarySource ?? playTargetSource)?.detailBadges ?? [] {
             qualityRow.addArrangedSubview(Self.makeBadge(badge, alpha: Self.qualityRowAlpha,
                                                          filled: MediaSource.filledBadges.contains(badge)))
+        }
+        // The title's own file only: a show's badges come from its next episode, whose size says nothing of the show.
+        if let file = detail?.primarySource?.fileText {
+            qualityRow.addArrangedSubview(Self.makeCaptionLabel(file, alpha: Self.qualityRowAlpha))
         }
         // With more than one server signed in, which copy this is matters.
         if let server = Self.serverName(for: item) {

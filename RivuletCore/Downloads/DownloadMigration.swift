@@ -68,7 +68,7 @@ extension MediaItem {
             parentRef: ref(parentRef), grandparentRef: ref(grandparentRef), seriesTitle: seriesTitle,
             episodeNumber: episodeNumber, seasonNumber: seasonNumber, childProgress: childProgress,
             userState: userState, artwork: art(artwork) ?? artwork, parentArtwork: art(parentArtwork),
-            grandparentArtwork: art(grandparentArtwork), versionCount: versionCount, file: file, editionTitle: editionTitle,
+            grandparentArtwork: art(grandparentArtwork), versionCount: versionCount, editionTitle: editionTitle,
             identity: identity, genres: genres, externalIDs: externalIDs, libraryID: libraryID)
     }
 
