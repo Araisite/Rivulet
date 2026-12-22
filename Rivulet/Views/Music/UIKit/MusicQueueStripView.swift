@@ -247,7 +247,7 @@ final class MusicQueueCardCell: UICollectionViewCell {
 // MARK: - Caption
 
 /// Title and artist under a 524pt artwork: Now Playing's own, and each queue card's. The title is
-/// centred on the artwork; the bars hang to its left and are no part of the centred text.
+/// centred on the artwork; the playing card's bars hang to its left and are no part of the centred text.
 @MainActor
 final class MusicNowPlayingCaptionView: UIView {
     static let height: CGFloat = 96
@@ -298,7 +298,7 @@ final class MusicNowPlayingCaptionView: UIView {
     required init?(coder: NSCoder) { fatalError() }
 
     /// `quality` hangs below `height`, so only Now Playing's own caption has it: a queue card has no room.
-    func configure(title: String, artist: String?, quality: String? = nil, showsBars: Bool, isPlaying: Bool) {
+    func configure(title: String, artist: String?, quality: String? = nil, showsBars: Bool = false, isPlaying: Bool = false) {
         self.title.text = title
         self.artist.text = artist
         self.quality.text = quality
@@ -306,8 +306,6 @@ final class MusicNowPlayingCaptionView: UIView {
         bars.isPlaying = showsBars && isPlaying
         setNeedsLayout()
     }
-
-    func setPlaying(_ playing: Bool) { bars.isPlaying = !bars.isHidden && playing }
 
     // Baselines 44 and 82 under the artwork (screen y 738 and 776).
     override func layoutSubviews() {

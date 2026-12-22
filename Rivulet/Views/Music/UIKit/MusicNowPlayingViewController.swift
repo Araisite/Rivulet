@@ -356,7 +356,6 @@ final class MusicNowPlayingViewController: UIViewController, UIGestureRecognizer
         queue.$currentTrack.receive(on: main).sink { [weak self] _ in self?.trackChanged() }.store(in: &observers)
         queue.$playbackState.receive(on: main).sink { [weak self] _ in
             guard let self else { return }
-            caption.setPlaying(queue.playbackState == .playing)
             spectrum.isPlaying = queue.playbackState == .playing
             reloadStrip()
         }.store(in: &observers)
@@ -497,8 +496,7 @@ final class MusicNowPlayingViewController: UIViewController, UIGestureRecognizer
         let track = queue.currentTrack
         let artist = controlsHidden ? [track?.artistName, track?.albumTitle].compactMap { $0 }.joined(separator: " - ")
             : track?.artistName
-        caption.configure(title: track?.title ?? "", artist: artist, quality: track.flatMap { queue.quality(of: $0).text }, showsBars: true,
-                          isPlaying: queue.playbackState == .playing)
+        caption.configure(title: track?.title ?? "", artist: artist, quality: track.flatMap { queue.quality(of: $0).text })
     }
 
     /// The artwork is centred, or beside the lyrics; with the controls gone it grows about a centre
