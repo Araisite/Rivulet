@@ -271,7 +271,7 @@ final class HeroSlideView: UIView {
 
     private func tagline(for item: PlexMetadata) -> String? {
         if let explicit = item.tagline, !explicit.isEmpty { return explicit }
-        guard let summary = item.summary, !summary.isEmpty else { return nil }
+        guard !Spoilers.hides(item), let summary = item.summary, !summary.isEmpty else { return nil }
         // First-sentence trim to mirror Apple-TV-style single line.
         if let endIdx = summary.firstIndex(where: { ".!?".contains($0) }) {
             return String(summary[..<summary.index(after: endIdx)])

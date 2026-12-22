@@ -61,6 +61,7 @@ enum LibraryViewMode: String {
 // MARK: - LibraryFilterMenu
 
 /// The Filter button's menu: Genre, Decade, Quality and Codec submenus (All first), an Unwatched Only toggle,
+/// an In Progress one for a TV library on a server that can list them,
 /// where the page offers it (Favorites) a Watched Only one, and Clear Filters while any is on.
 enum LibraryFilterMenu {
     /// The Filter button's label while a filter is on, e.g. "Action · 1990s · Unwatched"; nil when none is.
@@ -71,6 +72,7 @@ enum LibraryFilterMenu {
         if let quality = filter.quality { parts.append(quality.title) }
         if let codec = filter.codec.flatMap(VersionPicker.standardCodecName) { parts.append(codec) }
         if filter.unwatchedOnly { parts.append(String(localized: "Unwatched")) }
+        if filter.inProgressOnly { parts.append(String(localized: "In Progress")) }
         if filter.watchedOnly { parts.append(String(localized: "Watched")) }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
@@ -123,11 +125,16 @@ enum LibraryFilterMenu {
             children.append(UIMenu(title: String(localized: "Codec"), children: [all] + codecs))
         }
         children.append(UIAction(title: String(localized: "Unwatched Only"), state: filter.unwatchedOnly ? .on : .off) { _ in
-            var next = filter; next.unwatchedOnly.toggle(); next.watchedOnly = false; change(next)
+            var next = filter; next.watched = filter.unwatchedOnly ? .all : .unwatched; change(next)
         })
+        if options.offersInProgress {
+            children.append(UIAction(title: String(localized: "In Progress"), state: filter.inProgressOnly ? .on : .off) { _ in
+                var next = filter; next.watched = filter.inProgressOnly ? .all : .inProgress; change(next)
+            })
+        }
         if options.offersWatched {
             children.append(UIAction(title: String(localized: "Watched Only"), state: filter.watchedOnly ? .on : .off) { _ in
-                var next = filter; next.watchedOnly.toggle(); next.unwatchedOnly = false; change(next)
+                var next = filter; next.watched = filter.watchedOnly ? .all : .watched; change(next)
             })
         }
         if filter != filter.cleared {

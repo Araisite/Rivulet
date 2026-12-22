@@ -315,8 +315,9 @@ final class NextEpisodeCardView: UIView {
             : episode.year.map(String.init)
         numberLabel.isHidden = numberLabel.text == nil
         titleLabel.text = episode.title ?? String(localized: "Episode")
-        summaryLabel.text = episode.summary
-        summaryLabel.isHidden = (episode.summary ?? "").isEmpty
+        let summary = Spoilers.hides(episode) ? nil : episode.summary
+        summaryLabel.text = summary
+        summaryLabel.isHidden = (summary ?? "").isEmpty
         if let duration = episode.duration {
             durationLabel.text = String(localized: "\(duration / 60000) min")
             durationLabel.isHidden = false
@@ -336,7 +337,7 @@ final class NextEpisodeCardView: UIView {
         imageLoadTask = Task { [weak self] in
             let image = await ImageCacheManager.shared.image(for: url)
             guard let self, !Task.isCancelled else { return }
-            self.thumbView.image = image
+            self.thumbView.image = Spoilers.hides(episode) ? image?.spoilerBlurred : image
         }
     }
 }

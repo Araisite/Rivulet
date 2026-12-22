@@ -109,6 +109,32 @@ final class LibraryFilterTests: XCTestCase {
         XCTAssertEqual(PlexProvider.filterQuery(.none, showLibrary: true), [])
     }
 
+    /// Measured on PMS 1.43: together these two list exactly the partly watched shows; `inProgress` lists none.
+    func test_plex_inProgressAsksForPartlyWatchedShows() {
+        let filter = LibraryFilter(inProgressOnly: true)
+        XCTAssertEqual(dict(PlexProvider.filterQuery(filter, showLibrary: true)), ["unwatchedLeaves": "1", "episode.unwatched": "0"])
+        XCTAssertEqual(PlexProvider.filterQuery(filter, showLibrary: false), [], "a movie library has no such filter")
+        func value(_ key: String) -> PlexFilterValue { PlexFilterValue(key: key, title: key) }
+        func offers(_ field: String) -> Bool {
+            LibraryFilterOptions(plexGenres: [], decades: [], fields: [value(field)]).offersInProgress
+        }
+        XCTAssertTrue(offers("/library/sections/3/unwatchedLeaves"))
+        XCTAssertFalse(offers("/library/sections/2/unwatched"))
+    }
+
+    func test_watchedChoicesHoldOneAtATime() {
+        var filter = LibraryFilter(unwatchedOnly: true)
+        XCTAssertEqual(filter.watched, .unwatched)
+        filter.watched = .inProgress
+        XCTAssertEqual(filter, LibraryFilter(inProgressOnly: true))
+        XCTAssertTrue(filter.isActive)
+        XCTAssertEqual(LibraryFilterMenu.summary(filter), String(localized: "In Progress"))
+        filter.watched = .watched
+        XCTAssertEqual(filter, LibraryFilter(watchedOnly: true))
+        filter.watched = .all
+        XCTAssertEqual(filter, .none)
+    }
+
     func test_plex_filterValuesDecodeStringOrNumericKeys() throws {
         let json = #"{"MediaContainer":{"Directory":[{"key":"28","title":"Action"},{"key":1990,"title":"1990s"}]}}"#
         let values = try JSONDecoder().decode(PlexFilterValueContainer.self, from: Data(json.utf8)).MediaContainer.Directory

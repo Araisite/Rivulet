@@ -282,7 +282,8 @@ final class FolderListViewController: UIViewController, UICollectionViewDelegate
             }
             let content = previewContent(entry)
             guard content != preview.content else { return }
-            let image = await Self.image(content.still)
+            var image = await Self.image(content.still)
+            if case .video(let item) = entry.content, Spoilers.hides(item) { image = image?.spoilerBlurred }
             guard !Task.isCancelled else { return }
             UIView.transition(with: preview, duration: 0.2, options: .transitionCrossDissolve) {
                 self.preview.show(content, image: image)

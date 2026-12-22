@@ -1019,7 +1019,8 @@ and Down between it and the content. Browse is one long grid, so its first row c
 The header's Search and Filter are one `LibraryFilter`, on every server and app. On Plex the search runs
 through `/hubs/search` and narrows `/all` by `id=`: `/all`'s own `title=` misses "odyssee" and "spider man".
 Plex answers an unknown filter with the whole library, so a filter is offered only when `/filters` lists it.
-Codec is Plex only; Jellyfin has no HDR filter, and Emby offers HDR and Dolby Vision from its API reference, unmeasured.
+In Progress (partly watched shows) is Plex only, as `unwatchedLeaves=1&episode.unwatched=0`: PMS's own `inProgress` finds
+no show, and Jellyfin's `IsResumable` misses a partly watched series on 10.10 and 10.11. Codec is Plex only; Jellyfin has no HDR filter, and Emby offers HDR and Dolby Vision from its API reference, unmeasured.
 
 ### Photos
 
@@ -1078,6 +1079,12 @@ tvOS's, and the other two are SwiftUI in `RivuletiOS/Photos/` and `RivuletMac/Ph
     upscales, both apply EXIF rotation. No size parameters means a full-resolution re-encode.
   - Server limits: HEIC is not indexed (0 of 4), `isFolder` is not an `/Items` parameter, and
     the legacy `X-Emby-Token` header answers 401 (the client sends `Authorization: MediaBrowser`).
+
+### Hide Spoilers
+
+Off by default. `Spoilers` (RivuletCore/Models/Media) is the one rule: an episode with no play and no resume point.
+A view that shows an episode's still or summary reads `spoilerSafeOverview` and blurs through it (`UIImage.spoilerBlurred`
+on tvOS, `.spoilerBlur` on iOS and Mac). Titles always show.
 
 ### Folders
 

@@ -143,7 +143,7 @@ extension MediaItem {
     /// watched or the server sent no count.
     var unwatchedEpisodeCount: Int? {
         guard kind == .show, let progress = childProgress, progress.total > progress.played else { return nil }
-        return progress.total - progress.played
+        return progress.left
     }
 
     /// "12 min left" / "1 hr 5 min left" while a resume point exists.

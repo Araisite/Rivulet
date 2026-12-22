@@ -12,11 +12,14 @@ struct IOSPlexEpisodeCell: View {
     let isNextUp: Bool
     let layout: Layout
     @Environment(\.plexActions) private var actions
+    @AppStorage(Spoilers.key) private var hidesSpoilers = false
     @ScaledMetric(relativeTo: .body) private var rowStillWidth: CGFloat = 150
 
     private var title: String {
         episode.episodeNumber.map { "\($0). \(episode.displayTitle)" } ?? episode.displayTitle
     }
+
+    private var summary: String? { Spoilers.hides(episode, when: hidesSpoilers) ? nil : episode.overview }
 
     private var detail: String? {
         episode.timeLeftText ?? episode.runtimeText
@@ -69,7 +72,7 @@ struct IOSPlexEpisodeCell: View {
                 heading
                 Spacer(minLength: 0)
             }
-            if let summary = episode.overview, !summary.isEmpty {
+            if let summary, !summary.isEmpty {
                 Text(summary)
                     .font(.footnote)
                     .foregroundStyle(.secondary)
@@ -83,7 +86,7 @@ struct IOSPlexEpisodeCell: View {
         VStack(alignment: .leading, spacing: 8) {
             still(width: width)
             heading
-            if let summary = episode.overview, !summary.isEmpty {
+            if let summary, !summary.isEmpty {
                 Text(summary)
                     .font(.footnote)
                     .foregroundStyle(.secondary)

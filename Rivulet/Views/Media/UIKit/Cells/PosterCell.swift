@@ -15,14 +15,14 @@ final class PosterCell: UICollectionViewCell {
 
     private let overlayContainer = UIView()
 
-    /// A show's unwatched episodes.
-    private let unwatchedBadge = SourceBadgeView(style: .onArtwork)
+    /// A show's unwatched episodes, always on show.
+    private let unwatchedBadge = SourceBadgeView(style: .count)
     private let sourceBadge = SourceBadgeView(style: .onArtwork)
     /// Plex edition ("Director's Cut"), so two editions sharing a poster tell apart.
     private let editionBadge = SourceBadgeView(style: .onArtwork)
     /// Top-leading column: the server badge.
     private let topBadges = UIStackView()
-    /// Top-trailing column: unwatched count, then edition badge. Shown on focus; a dot stands in at rest.
+    /// Top-trailing column: unwatched count, then edition badge. The edition waits for focus; a dot stands in at rest.
     private let trailingBadges = UIStackView()
     /// Drawn glass, not a UIVisualEffectView: one per cell is a measured cost (see `bottomInfoBlur`).
     private let trailingDot = UIView()
@@ -575,7 +575,7 @@ final class PosterCell: UICollectionViewCell {
     private func configureWatchedBadge(item: PlexMetadata) {
         // Ladder:
         //  1. Audio items: nothing.
-        //  2. TV show with leafCount > 0 and unwatched > 0: count badge (top-right, on focus).
+        //  2. TV show with leafCount > 0 and unwatched > 0: count badge (top-right).
         //  3. Fully watched (show / movie / episode): rewatch glyph (bottom-left).
         if isAudioItem(item) {
             hideWatchedIndicators()
@@ -702,13 +702,12 @@ final class PosterCell: UICollectionViewCell {
         watchedGlyph.isHidden = true
     }
 
-    /// The trailing badges show on focus; at rest a dot says the tile has something there.
+    /// The edition badge shows on focus; at rest a dot says the tile has one, unless a count is there already.
     private func revealTrailingBadges(_ focused: Bool) {
-        let hasBadge = trailingBadges.arrangedSubviews.contains { !$0.isHidden }
-        trailingBadges.alpha = focused ? 1 : 0
-        trailingBadges.transform = focused ? .identity : Self.shrunk(trailingBadges.bounds.size)
-        // The dot swells as it fades, so it reads as growing into the badges.
-        trailingDot.alpha = hasBadge && !focused ? 1 : 0
+        editionBadge.alpha = focused ? 1 : 0
+        editionBadge.transform = focused ? .identity : Self.shrunk(editionBadge.bounds.size)
+        // The dot swells as it fades, so it reads as growing into the badge.
+        trailingDot.alpha = !editionBadge.isHidden && unwatchedBadge.isHidden && !focused ? 1 : 0
         trailingDot.transform = focused ? CGAffineTransform(scaleX: 1.8, y: 1.8) : .identity
     }
 
@@ -721,6 +720,8 @@ final class PosterCell: UICollectionViewCell {
 
     /// The unwatched count while it shows (tests).
     var unwatchedBadgeText: String? { unwatchedBadge.isHidden ? nil : unwatchedBadge.text }
+    /// Whether the count can be seen right now (tests).
+    var showsUnwatchedBadge: Bool { !unwatchedBadge.isHidden && unwatchedBadge.alpha > 0 && trailingBadges.alpha > 0 }
     /// Whether the resting dot shows (tests).
     var showsTrailingDot: Bool { trailingDot.alpha > 0 }
 }

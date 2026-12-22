@@ -366,7 +366,7 @@ enum InfoPopupContent {
         if let genre = detail.genres.first, !genre.isEmpty {
             stack.addArrangedSubview(label(genre, size: 21, weight: .semibold, color: .white.withAlphaComponent(0.6), lines: 1))
         }
-        let overviewText = detail.item.overview?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let overviewText = detail.item.spoilerSafeOverview?.trimmingCharacters(in: .whitespacesAndNewlines)
         if let overviewText, !overviewText.isEmpty {
             let syn = label(overviewText, size: 24, weight: .regular, color: .white.withAlphaComponent(0.9), lines: 0)
             stack.addArrangedSubview(syn)
@@ -375,7 +375,7 @@ enum InfoPopupContent {
             // Seasons (and some shows) carry no synopsis of their own on Plex,
             // which left the popup showing only the title. Say so rather than
             // render a blank card.
-            let placeholder = label(String(localized: "No information found on Plex."), size: 24, weight: .regular,
+            let placeholder = label(Spoilers.hides(detail.item) ? Spoilers.hiddenSummary : String(localized: "No information found on Plex."), size: 24, weight: .regular,
                                      color: .white.withAlphaComponent(0.5), lines: 0)
             stack.addArrangedSubview(placeholder)
             stack.setCustomSpacing(22, after: placeholder)

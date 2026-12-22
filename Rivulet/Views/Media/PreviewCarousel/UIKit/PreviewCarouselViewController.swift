@@ -269,7 +269,7 @@ final class PreviewCarouselViewController: UIViewController {
             let content = InfoPopupContent.description(
                 title: detail.item.title,
                 subtitle: detail.genres.prefix(3).joined(separator: ", "),
-                body: detail.item.overview)
+                body: detail.item.spoilerSafeOverview)
             let size = InfoPopupViewController.descriptionSize
             self.present(InfoPopupViewController(content: content, width: size.width, height: size.height), animated: true)
         }

@@ -33,8 +33,8 @@ final class PosterCellEditionBadgeTests: XCTestCase {
         XCTAssertNil(cell.editionBadgeText, "an empty edition is no edition")
     }
 
-    /// #666: trailing badges wait for focus; a dot stands in for them at rest.
-    func test_trailingBadges_restAsADot() {
+    /// #666: an edition waits for focus behind a dot. A show's count is always readable, so it needs none.
+    func test_editionRestsAsADot_andAShowsCountStaysVisible() {
         let cell = PosterCell(frame: CGRect(x: 0, y: 0, width: 220, height: 400))
         var show = PlexMetadata()
         show.type = "show"
@@ -42,7 +42,8 @@ final class PosterCellEditionBadgeTests: XCTestCase {
         show.viewedLeafCount = 3
         cell.configure(item: show)
         XCTAssertEqual(cell.unwatchedBadgeText, "7")
-        XCTAssertTrue(cell.showsTrailingDot)
+        XCTAssertTrue(cell.showsUnwatchedBadge)
+        XCTAssertFalse(cell.showsTrailingDot)
         cell.configure(item: movie(edition: "Director's Cut"))
         XCTAssertNil(cell.unwatchedBadgeText)
         XCTAssertTrue(cell.showsTrailingDot, "an edition alone gets the dot")

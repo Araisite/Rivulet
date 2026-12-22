@@ -16,6 +16,8 @@ final class SourceBadgeView: UIView {
     enum Style {
         /// Over a poster.
         case onArtwork
+        /// A number over a poster, read from across the room.
+        case count
         /// Beside a title.
         case inline
     }
@@ -41,10 +43,10 @@ final class SourceBadgeView: UIView {
 
         let insets: UIEdgeInsets
         switch style {
-        case .onArtwork:
+        case .onArtwork, .count:
             backgroundColor = UIColor.black.withAlphaComponent(0.55)
             layer.borderColor = UIColor.white.withAlphaComponent(0.25).cgColor
-            label.font = .systemFont(ofSize: 15, weight: .semibold)
+            label.font = .systemFont(ofSize: style == .count ? 20 : 15, weight: .semibold)
             label.textColor = .white
             insets = UIEdgeInsets(top: 4, left: 10, bottom: 4, right: 10)
         case .inline:

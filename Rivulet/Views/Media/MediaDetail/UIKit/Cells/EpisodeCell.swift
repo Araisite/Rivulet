@@ -444,8 +444,9 @@ final class EpisodeCell: UIView {
         descriptionFocusGuide.isEnabled = layout == .stacked
         episodeLabel.text = Self.episodeLabel(for: episode, showSeasonPrefix: showSeasonPrefix).uppercased()
         titleLabel.text = episode.title.isEmpty ? String(localized: "Episode") : episode.title
-        summaryLabel.attributedText = episode.overview.map(Self.summaryText)
-        summaryLabel.isHidden = (episode.overview ?? "").isEmpty
+        let summary = episode.spoilerSafeOverview
+        summaryLabel.attributedText = summary.map(Self.summaryText)
+        summaryLabel.isHidden = (summary ?? "").isEmpty
         dateLabel.text = Self.displayDate(for: episode)
         dateLabel.isHidden = dateLabel.text == nil
         ratingBadge.text = episode.contentRating
@@ -461,7 +462,7 @@ final class EpisodeCell: UIView {
             playbackStatus.state = nil
         }
 
-        loadThumbnail(episode.artwork.thumbnail ?? episode.artwork.poster)
+        loadThumbnail(episode.artwork.thumbnail ?? episode.artwork.poster, isSpoiler: Spoilers.hides(episode))
     }
 
     /// Search's tile: the rail's card as one focus stop, its label naming the season and the
@@ -502,17 +503,18 @@ final class EpisodeCell: UIView {
     var artworkView: UIView { thumbnailCard.contentView }
     var artworkLoaded: Bool { thumbnailImageView.image != nil }
 
-    private func loadThumbnail(_ url: URL?) {
+    private func loadThumbnail(_ url: URL?, isSpoiler: Bool = false) {
         imageToken &+= 1
         let token = imageToken
         // A memory hit paints in this pass (no pop after the rail's fade).
-        thumbnailImageView.image = url.flatMap { ImageCacheManager.shared.cachedImage(for: $0) }
+        let cached = url.flatMap { ImageCacheManager.shared.cachedImage(for: $0) }
+        thumbnailImageView.image = isSpoiler ? cached?.spoilerBlurred : cached
         artworkFade.setTint(url.flatMap(ArtworkTint.cached(for:)), animated: false)
         if let url, thumbnailImageView.image == nil || artworkFade.tint == nil {
             Task { [weak self] in
                 let image = await ImageCacheManager.shared.image(for: url)
                 guard let self, self.imageToken == token, let image else { return }
-                self.thumbnailImageView.image = image
+                self.thumbnailImageView.image = isSpoiler ? image.spoilerBlurred : image
                 let tint = await ArtworkTint.color(for: url, image: image)
                 guard self.imageToken == token else { return }
                 self.artworkFade.setTint(tint, animated: true)

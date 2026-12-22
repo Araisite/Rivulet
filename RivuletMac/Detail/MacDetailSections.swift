@@ -9,10 +9,13 @@ struct MacEpisodeCell: View {
     let isNextUp: Bool
     let width: CGFloat
     @Environment(\.macActions) private var actions
+    @AppStorage(Spoilers.key) private var hidesSpoilers = false
 
     private var title: String {
         episode.episodeNumber.map { "\($0). \(episode.displayTitle)" } ?? episode.displayTitle
     }
+
+    private var summary: String? { Spoilers.hides(episode, when: hidesSpoilers) ? nil : episode.overview }
 
     private var detail: String? { episode.timeLeftText ?? episode.runtimeText }
     private var canPlay: Bool { IOSPlaybackGate.canPlay(episode.ref) }
@@ -34,7 +37,7 @@ struct MacEpisodeCell: View {
                     Text(verbatim: title).font(.subheadline.weight(.semibold)).lineLimit(2)
                     if let detail { Text(verbatim: detail).font(.caption).foregroundStyle(.secondary) }
                 }
-                if let summary = episode.overview, !summary.isEmpty {
+                if let summary, !summary.isEmpty {
                     Text(verbatim: summary).font(.footnote).foregroundStyle(.secondary).lineLimit(3)
                 }
             }

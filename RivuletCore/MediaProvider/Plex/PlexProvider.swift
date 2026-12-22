@@ -129,6 +129,12 @@ final class PlexProvider: MediaProvider, @unchecked Sendable {
         if filter.unwatchedOnly {
             query.append(URLQueryItem(name: showLibrary ? "unwatchedLeaves" : "unwatched", value: "1"))
         }
+        // A show's own `inProgress` answers nothing: ask for episodes left and one episode watched
+        // (measured on 120 shows: exactly the 19 partly watched).
+        if filter.inProgressOnly, showLibrary {
+            query.append(URLQueryItem(name: "unwatchedLeaves", value: "1"))
+            query.append(URLQueryItem(name: "episode.unwatched", value: "0"))
+        }
         if let genre = filter.genre { query.append(URLQueryItem(name: "genre", value: genre.id)) }
         if let decade = filter.decade { query.append(URLQueryItem(name: "decade", value: "\(decade)")) }
         switch filter.quality {

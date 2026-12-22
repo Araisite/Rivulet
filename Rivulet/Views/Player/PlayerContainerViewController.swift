@@ -1300,6 +1300,7 @@ class PlayerContainerViewController: UIViewController {
                 }
                 return PlayerCardRowView.Card(
                     imageURL: thumb,
+                    blursImage: !isCurrent && Spoilers.hides(episode),
                     eyebrow: eyebrow,
                     title: episode.title ?? String(localized: "Episode"),
                     isCurrent: isCurrent,

@@ -521,6 +521,8 @@ final class PlayerCardRowView: UIView {
 
     struct Card {
         var imageURL: URL?
+        /// Hide Spoilers covers this episode's picture.
+        var blursImage = false
         /// Fallback image when there is no URL; the row loads these one at a time.
         var stillLoader: (() async -> UIImage?)? = nil
         /// "Watching", "Episode 4"... above the title.
@@ -684,7 +686,11 @@ private final class PlayerThumbnailCardView: UIControl {
             imageTask = Task { [weak self] in
                 let image = await ImageCacheManager.shared.image(for: url)
                 guard let self, !Task.isCancelled else { return }
-                if let image { self.imageView.image = image } else { self.onImageFailed?() }
+                if let image {
+                    self.imageView.image = card.blursImage ? image.spoilerBlurred : image
+                } else {
+                    self.onImageFailed?()
+                }
             }
         }
     }

@@ -1039,7 +1039,7 @@ private final class MediaItemSlideView: UIView {
     }
 
     private func tagline(for item: MediaItem) -> String? {
-        guard let overview = item.overview, !overview.isEmpty else { return nil }
+        guard let overview = item.spoilerSafeOverview, !overview.isEmpty else { return nil }
         if let endIdx = overview.firstIndex(where: { ".!?".contains($0) }) {
             return String(overview[..<overview.index(after: endIdx)])
         }

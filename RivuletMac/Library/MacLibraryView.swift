@@ -195,9 +195,10 @@ private struct MacLibraryBrowseView: View {
             }
             ToolbarItem {
                 Menu {
-                    Picker("Show", selection: $filter.unwatchedOnly) {
-                        Text("All").tag(false)
-                        Text("Unwatched").tag(true)
+                    Picker("Show", selection: $filter.watched) {
+                        Text("All").tag(LibraryFilter.Watched.all)
+                        Text("Unwatched").tag(LibraryFilter.Watched.unwatched)
+                        if filterOptions.offersInProgress { Text("In Progress").tag(LibraryFilter.Watched.inProgress) }
                     }
                     .pickerStyle(.inline)
                     if offersGenreAndDecade {

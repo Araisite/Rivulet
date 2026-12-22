@@ -6,7 +6,7 @@
 //  Rivulet
 //
 //  What a video library page can narrow its Titles grid by: genre, decade,
-//  quality, codec, unwatched and a title search. Session state per library, except
+//  quality, codec, unwatched, in progress and a title search. Session state per library, except
 //  Unwatched, which is remembered (#618); every provider maps it onto its own query.
 //
 
@@ -45,6 +45,20 @@ struct LibraryFilter: Equatable, Sendable {
     var unwatchedOnly = false
     /// Favorites only: no server is asked for it (`FavoritesPage.filtered` applies it).
     var watchedOnly = false
+    /// Shows with some episodes watched and some left. Plex only (`LibraryFilterOptions.offersInProgress`).
+    var inProgressOnly = false
+
+    /// The choices about what has been watched, of which one holds at a time.
+    enum Watched: Hashable, Sendable { case all, unwatched, inProgress, watched }
+
+    var watched: Watched {
+        get { unwatchedOnly ? .unwatched : inProgressOnly ? .inProgress : watchedOnly ? .watched : .all }
+        set {
+            unwatchedOnly = newValue == .unwatched
+            inProgressOnly = newValue == .inProgress
+            watchedOnly = newValue == .watched
+        }
+    }
 
     static let none = LibraryFilter()
 
@@ -91,6 +105,8 @@ struct LibraryFilterOptions: Equatable, Sendable {
     var codecs: [String] = []
     /// The page can narrow to what is watched too (Favorites); a library's server has no such filter.
     var offersWatched = false
+    /// The server can list the shows that are partly watched.
+    var offersInProgress = false
 
     static func decades(fromYears years: [Int]) -> [Int] {
         Array(Set(years.filter { $0 > 0 }.map { $0 / 10 * 10 })).sorted(by: >)

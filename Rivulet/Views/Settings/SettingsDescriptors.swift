@@ -199,6 +199,10 @@ enum SettingsDescriptorStore {
             icon: "doc.text",
             description: "Choose how a movie or episode's details show its file's format, codec, size, and bitrate."
         ),
+        "hideSpoilers": SettingDescriptor(
+            icon: "eye.slash",
+            description: "Blurs the picture and hides the summary of episodes you haven't started."
+        ),
         "themeMusic": SettingDescriptor(
             icon: "music.note",
             description: "Plays a show's theme song quietly on its details."

@@ -209,6 +209,7 @@ struct IOSPlexSearchRow: View {
             IOSShellArtwork(url: artworkURL) { Rectangle().fill(.quaternary) }
                 .aspectRatio(isEpisode ? 16 / 9 : 2 / 3, contentMode: .fit)
                 .frame(width: isEpisode ? 96 : 54)
+                .spoilerBlur(item, width: 96)
                 .clipShape(.rect(cornerRadius: 6))
                 .plexZoomSource(item)
             VStack(alignment: .leading, spacing: 2) {

@@ -9,6 +9,12 @@ final class SeasonPillView: UIControl {
 
     private let capsuleBackground = UIView()
     private let label = UILabel()
+    /// After the name: a check on a finished season, or how many episodes are left.
+    private let check = UIImageView(image: UIImage(
+        systemName: "checkmark", withConfiguration: UIImage.SymbolConfiguration(pointSize: 20, weight: .bold)))
+    private let countLabel = PaddingLabel()
+    private let content = UIStackView()
+    private(set) var progress: SeasonProgress?
     private var isSelectedSeason = false
     private var isFocusedPill = false
 
@@ -60,14 +66,26 @@ final class SeasonPillView: UIControl {
         capsuleBackground.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         addSubview(capsuleBackground)
 
-        label.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(label)
+        countLabel.font = .systemFont(ofSize: 20, weight: .semibold)
+        countLabel.insets = UIEdgeInsets(top: 2, left: 10, bottom: 2, right: 10)
+        countLabel.layer.cornerRadius = 14
+        countLabel.layer.cornerCurve = .continuous
+        countLabel.clipsToBounds = true
+        content.addArrangedSubview(label)
+        content.addArrangedSubview(check)
+        content.addArrangedSubview(countLabel)
+        content.alignment = .center
+        content.spacing = 12
+        content.isUserInteractionEnabled = false
+        content.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(content)
         NSLayoutConstraint.activate([
             // Capsule padding. The capsule's LEFT edge sits on the shared content
             // edge (the row leading); the text is naturally indented inside it.
-            label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 32),
-            label.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -32),
-            label.centerYAnchor.constraint(equalTo: centerYAnchor),
+            content.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 32),
+            content.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -32),
+            content.centerYAnchor.constraint(equalTo: centerYAnchor),
+            countLabel.heightAnchor.constraint(equalToConstant: 28),
             // Measured on device (tvOS 27): 66 tall, radius 33.
             heightAnchor.constraint(equalToConstant: 66),
         ])
@@ -82,10 +100,23 @@ final class SeasonPillView: UIControl {
         updateTransforms()
     }
 
-    func configure(label text: String, isSelected: Bool) {
+    func configure(label text: String, progress: SeasonProgress? = nil, isSelected: Bool) {
         label.text = text
         isSelectedSeason = isSelected
+        setProgress(progress)
         applyStyle()
+    }
+
+    func setProgress(_ progress: SeasonProgress?) {
+        self.progress = progress
+        check.isHidden = progress != .finished
+        if case .left(let count) = progress {
+            countLabel.text = count.formatted()
+            countLabel.isHidden = false
+        } else {
+            countLabel.isHidden = true
+        }
+        accessibilityLabel = [label.text, progress?.text].compactMap { $0 }.joined(separator: ", ")
     }
 
     func setSelected(_ selected: Bool) {
@@ -114,7 +145,7 @@ final class SeasonPillView: UIControl {
         let widthScale = isFocusedPill && bounds.width > 0 ? (bounds.width + 8) / bounds.width : 1
         let heightScale = isFocusedPill && bounds.height > 0 ? (bounds.height + 8) / bounds.height : 1
         capsuleBackground.transform = CGAffineTransform(scaleX: widthScale, y: heightScale)
-        label.transform = CGAffineTransform(scaleX: widthScale, y: widthScale)
+        content.transform = CGAffineTransform(scaleX: widthScale, y: widthScale)
     }
 
     private func applyStyle() {
@@ -146,6 +177,9 @@ final class SeasonPillView: UIControl {
         }
         capsuleBackground.backgroundColor = fill
         label.textColor = textColor
+        check.tintColor = textColor
+        countLabel.textColor = textColor
+        countLabel.backgroundColor = textColor.withAlphaComponent(0.14)
     }
 
     /// The pill's season label.

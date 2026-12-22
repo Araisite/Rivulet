@@ -114,6 +114,9 @@ final class MediaDetailChromeView: UIView {
     private var episodeDescription: (prefix: String, body: String)?
     /// That episode's file, for a show or season's quality badges: the show itself has none.
     private var playTargetSource: MediaSource?
+    /// A show's seasons and how many of its episodes are watched, for the metadata row.
+    private var seasonCount: Int?
+    private var seriesProgress: ChildProgress?
 
     /// Sizes the logo view to the image's aspect, since `.scaleAspectFit` centres the glyphs
     /// and would push them right of the metadata's leading edge.
@@ -424,6 +427,10 @@ final class MediaDetailChromeView: UIView {
         heroWatched = refreshed.isWatched
         updateWatchedIcon()
         setPlayTarget(refreshed)
+        if refreshed.kind == .show {
+            seriesProgress = refreshed.childProgress
+            rebuildQualityRow(item: refreshed, detail: detail)
+        }
         // Shows/seasons: the pill moves to the next unwatched episode.
         resolvePlayTarget(for: refreshed, token: loadToken)
     }
@@ -461,6 +468,8 @@ final class MediaDetailChromeView: UIView {
         readyWaiters = []
         episodeDescription = nil
         playTargetSource = nil
+        seasonCount = nil
+        seriesProgress = nil
         clearVersionState()
 
         titleLogoImageView.image = nil
@@ -551,6 +560,7 @@ final class MediaDetailChromeView: UIView {
         pendingLoads += 1
         Task { [weak self] in
             guard let self else { return }
+            async let seasons = Self.fetchSeasonCount(item)
             guard var fetched = await Self.fetchDetail(item.ref) else {
                 await MainActor.run { self.finishLoad(token) }
                 return
@@ -568,12 +578,15 @@ final class MediaDetailChromeView: UIView {
                 genres = showDetail.genres
             }
             let extra = await extraRatings
+            let seasonCount = await seasons
             if !extra.isEmpty { fetched.ratings = MediaRating.ordered(fetched.ratings + extra) }
             await MainActor.run {
                 defer { self.finishLoad(token) }
                 guard self.loadToken == token else { return }
                 self.detail = fetched
                 self.resolvedGenres = genres
+                self.seasonCount = seasonCount
+                self.seriesProgress = fetched.item.kind == .show ? fetched.item.childProgress : nil
                 self.applyDetail(item: item, detail: fetched)
                 // A show's or season's Versions are its Play episode's, loaded with that episode.
                 if item.kind != .show, item.kind != .season { self.loadCopies(of: fetched, token: token) }
@@ -627,6 +640,11 @@ final class MediaDetailChromeView: UIView {
         if let item, let detail { renderDescription(item: item, detail: detail) }
     }
 
+    private static func fetchSeasonCount(_ item: MediaItem) async -> Int? {
+        guard item.kind == .show, let provider = MediaProviderRegistry.shared.provider(for: item.ref.providerID) else { return nil }
+        return (try? await provider.children(of: item.ref)).map(SeriesProgress.seasonCount)
+    }
+
     private static func fetchDetail(_ ref: MediaItemRef) async -> MediaItemDetail? {
         if let provider = await MainActor.run(body: {
             MediaProviderRegistry.shared.provider(for: ref.providerID)
@@ -676,9 +694,9 @@ final class MediaDetailChromeView: UIView {
         if let episode = episodeDescription {
             prefixed(episode.prefix + " ", episode.body)
         } else if let s = item.seasonNumber, let e = item.episodeNumber,
-                  let overview = detail.item.overview, !overview.isEmpty {
+                  let overview = detail.item.spoilerSafeOverview, !overview.isEmpty {
             prefixed(String(localized: "S\(s), E\(e): "), overview)   // episode page
-        } else if let overview = detail.item.overview, !overview.isEmpty {
+        } else if let overview = detail.item.spoilerSafeOverview, !overview.isEmpty {
             descriptionLabel.attributedText = NSAttributedString(string: overview, attributes: [
                 .font: Self.descriptionFont, .foregroundColor: color, .paragraphStyle: style])
         }
@@ -1067,6 +1085,7 @@ final class MediaDetailChromeView: UIView {
         }
         if let runtime = item.runtime, runtime > 0 { parts.append(Self.formatRuntime(runtime)) }
         if let edition = detail?.item.editionTitle ?? item.editionTitle, !edition.isEmpty { parts.append(edition) }
+        parts += SeriesProgress.parts(seasons: seasonCount, progress: seriesProgress)
 
         if !parts.isEmpty {
             qualityRow.addArrangedSubview(
@@ -1079,14 +1098,18 @@ final class MediaDetailChromeView: UIView {
                                   alpha: Self.qualityRowAlpha).forEach(qualityRow.addArrangedSubview)
         }
 
-        for badge in (detail?.primarySource ?? playTargetSource)?.detailBadges ?? [] {
+        let source = detail?.primarySource ?? playTargetSource
+        let fileDetails = (detail?.primarySource ?? playTargetDetail?.primarySource)
+            .map { Self.fileDetailViews($0, alpha: Self.qualityRowAlpha) } ?? []
+        // A show has no file: its size and format are the Play episode's, so they carry its number.
+        if detail?.primarySource == nil, !fileDetails.isEmpty, let code = playTargetDetail?.item.episodeCode {
+            qualityRow.addArrangedSubview(Self.makeCaptionLabel(code, alpha: Self.qualityRowAlpha))
+        }
+        for badge in source?.detailBadges ?? [] {
             qualityRow.addArrangedSubview(Self.makeBadge(badge, alpha: Self.qualityRowAlpha,
                                                          filled: MediaSource.filledBadges.contains(badge)))
         }
-        // The title's own file only: a show's badges come from its next episode, whose size says nothing of the show.
-        if let source = detail?.primarySource {
-            Self.fileDetailViews(source, alpha: Self.qualityRowAlpha).forEach(qualityRow.addArrangedSubview)
-        }
+        fileDetails.forEach(qualityRow.addArrangedSubview)
         // With more than one server signed in, which copy this is matters.
         if let server = Self.serverName(for: item) {
             qualityRow.addArrangedSubview(Self.makeCaptionLabel(server, alpha: Self.qualityRowAlpha))

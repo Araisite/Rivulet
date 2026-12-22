@@ -70,8 +70,15 @@ struct MacItemArtwork: View {
     var body: some View {
         let url = url
         let swap = url.flatMap { HeroTextlessBackdrop.cached($0) } ?? (textless?.from == url ? textless?.to : nil)
-        MacImage(url: swap ?? url)
+        let picture = MacImage(url: swap ?? url)
             .task(id: url) { await swapIfTitled(url) }
+        if showsStill { picture.spoilerBlur(item, width: width) } else { picture }
+    }
+
+    /// An episode's own picture, which Hide Spoilers covers; its page's header takes it only when the show has no art.
+    private var showsStill: Bool {
+        kind == .thumb || (kind == .backdrop && item.kind == .episode
+            && item.grandparentArtwork?.backdrop == nil && item.artwork.backdrop == nil)
     }
 
     private func swapIfTitled(_ url: URL?) async {

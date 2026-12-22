@@ -541,6 +541,7 @@ enum SettingsContent {
             SettingsRowItem(id: "fileDetails", title: "File Details",
                             kind: .cycle(value: { FileDetailsStyle.current.title },
                                          next: { UserDefaults.standard.set(FileDetailsStyle.current.next.rawValue, forKey: FileDetailsStyle.key) })),
+            toggle("hideSpoilers", "Hide Spoilers", key: Spoilers.key, default: false),
             toggle("themeMusic", "Theme Music", key: ThemeMusic.key, default: false),
 
             .header("Live TV"),

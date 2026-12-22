@@ -420,7 +420,9 @@ final class SeasonDetailViewController: UIViewController, UICollectionViewDelega
 
         metaRow.arrangedSubviews.forEach { $0.removeFromSuperview() }
         let count = episodes.isEmpty ? season.childProgress?.total : episodes.count
-        let parts = [count.map { String(localized: "\($0) Episodes") }, season.year.map(String.init)].compactMap { $0 }
+        let unwatched = episodes.count { !$0.isWatched }
+        let left = unwatched > 0 && unwatched < episodes.count ? SeasonProgress.left(unwatched).text : nil
+        let parts = [count.map { String(localized: "\($0) Episodes") }, left, season.year.map(String.init)].compactMap { $0 }
         if !parts.isEmpty {
             metaRow.addArrangedSubview(MediaDetailChromeView.makeCaptionLabel(parts.joined(separator: " · "), alpha: 0.75))
         }

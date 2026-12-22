@@ -10,6 +10,7 @@ struct MacHomeSettingsView: View {
     @State private var editingRows = false
     @AppStorage(EasterEggs.key) private var easterEggs = true
     @AppStorage(ThemeMusic.key) private var themeMusic = false
+    @AppStorage(Spoilers.key) private var hidesSpoilers = false
 
     private func title(_ source: HeroSources.Source) -> LocalizedStringKey {
         switch source {
@@ -52,6 +53,12 @@ struct MacHomeSettingsView: View {
                 Toggle("Theme Music", isOn: $themeMusic)
             } footer: {
                 Text("Plays a show's theme song quietly on its details.")
+            }
+
+            Section {
+                Toggle("Hide Spoilers", isOn: $hidesSpoilers)
+            } footer: {
+                Text("Blurs the picture and hides the summary of episodes you haven't started.")
             }
 
             Section {

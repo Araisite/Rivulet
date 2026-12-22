@@ -325,7 +325,7 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
 
     private func row(_ item: MediaItem, still: Bool) -> CPListItem {
         let seasonPoster = item.kind == .episode ? item.parentArtwork?.poster : nil
-        let url = still ? browse?.artworkURL(for: item, kind: .thumb, width: 480, height: 270)
+        let url = still && !Spoilers.hides(item) ? browse?.artworkURL(for: item, kind: .thumb, width: 480, height: 270)
             : seasonPoster.flatMap { browse?.imageURL($0, providerID: item.ref.providerID, width: 300, height: 450) }
                 ?? browse?.artworkURL(for: item, kind: .poster, width: 300, height: 450)
         // A season is listed under its show's name, as a tile opens the show.

@@ -92,7 +92,11 @@ final class FocusableActionButton: UIControl {
         super.pressesEnded(presses, with: event)
     }
 
-    override var canBecomeFocused: Bool { true }
+    override var canBecomeFocused: Bool { isEnabled }
+
+    override var isEnabled: Bool {
+        didSet { alpha = isEnabled ? 1 : 0.35 }
+    }
 
     /// The detail pages' pill: icon and title, white until focus inverts them.
     static func pill(title: String, systemImage: String?) -> (button: FocusableActionButton, title: UILabel, icon: UIImageView) {

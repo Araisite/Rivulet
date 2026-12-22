@@ -76,6 +76,33 @@ enum EpisodePicker {
         return (season, nextEpisode(after: current, in: season, nextSeasonEpisodes: nextSeasonEpisodes))
     }
 
+    /// The episodes either side of `current`, across a season's edge. Specials keep to themselves:
+    /// the first episode of season 1 has none before it, and the last special none after.
+    static func neighbors(of current: MediaItem, provider: any MediaProvider) async -> (previous: MediaItem?, next: MediaItem?) {
+        guard current.kind == .episode, let number = current.episodeNumber, let seasonNumber = current.seasonNumber,
+              let seasonRef = current.parentRef,
+              let children = try? await provider.children(of: seasonRef) else { return (nil, nil) }
+        let season = byEpisodeNumber(children.filter { $0.seasonNumber == seasonNumber })
+        var previous = season.last { ($0.episodeNumber ?? 0) < number }
+        var next = season.first { ($0.episodeNumber ?? 0) > number }
+        if previous == nil || next == nil, seasonNumber > 0, let showRef = current.grandparentRef,
+           let seasons = try? await provider.children(of: showRef) {
+            let others = seasons.filter { $0.kind == .season && ($0.seasonNumber ?? 0) > 0 }
+                .sorted { ($0.seasonNumber ?? 0) < ($1.seasonNumber ?? 0) }
+            func episodes(of season: MediaItem?) async -> [MediaItem] {
+                guard let season, let children = try? await provider.children(of: season.ref) else { return [] }
+                return byEpisodeNumber(children.filter { $0.seasonNumber == season.seasonNumber })
+            }
+            if previous == nil {
+                previous = await episodes(of: others.last { ($0.seasonNumber ?? 0) < seasonNumber }).last
+            }
+            if next == nil {
+                next = await episodes(of: others.first { ($0.seasonNumber ?? 0) > seasonNumber }).first
+            }
+        }
+        return (previous, next)
+    }
+
     /// `resolvePlayTarget` for a show whose detail, seasons and episodes are already loaded.
     static func showPlayTarget(
         nextEpisode: MediaItem?, seasons: [MediaItem], episodes: [MediaItem]
@@ -101,11 +128,11 @@ enum EpisodePicker {
 
     /// The description a show or season page swaps in while the Play pill names an
     /// episode ("Resume S#, E#" / "Play S#, E#"): bold `prefix`, then `body`. Nil keeps
-    /// the page's own synopsis (plain Play, Play First Episode, Play Again, no overview).
+    /// the page's own synopsis (plain Play, Play First Episode, Play Again, no overview, Hide Spoilers).
     static func episodeDescription(
         for target: MediaItem, overview: String?, on page: MediaKind
     ) -> (prefix: String, body: String)? {
-        guard page == .show || page == .season, target.kind == .episode,
+        guard page == .show || page == .season, target.kind == .episode, !Spoilers.hides(target),
               let s = target.seasonNumber, let e = target.episodeNumber,
               let body = [overview, target.overview].compactMap({ $0 }).first(where: { !$0.isEmpty })
         else { return nil }

@@ -23,7 +23,17 @@ struct MacDetailView: View {
     @State private var loadedRevision: Int?
     @State private var summaryExpanded = false
 
-    private var shown: MediaItem { detail?.item ?? item }
+    /// The episode the arrows moved this page to; nil is the one it was opened on.
+    @State private var stepped: MediaItem?
+    /// The episodes either side of the one shown.
+    @State private var neighbors: (previous: MediaItem?, next: MediaItem?)
+    @AppStorage(Spoilers.key) private var hidesSpoilers = false
+
+    /// What the page is about, before its detail loads.
+    private var subject: MediaItem { stepped ?? item }
+    private var shown: MediaItem { detail?.item ?? subject }
+
+    private struct LoadKey: Hashable { let ref: MediaItemRef; let revision: Int }
 
     /// A season opens its show: only the season picker shows one season.
     init(item: MediaItem) { self.item = item.seasonShow ?? item }
@@ -34,6 +44,7 @@ struct MacDetailView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 28) {
                     MacDetailHeader(item: shown, detail: detail, playTarget: playTarget,
+                                    seasons: seasons, neighbors: neighbors, onStep: step,
                                     isLoading: detail == nil && error == nil, width: proxy.size.width)
                     if detail == nil, let error {
                         MacErrorView(title: "Couldn't Load", message: error) { await load() }
@@ -57,10 +68,11 @@ struct MacDetailView: View {
             }
         }
         .macPageRefresh { Task { await load() } }
-        .task(id: browse.watchStateRevision) {
+        .task(id: LoadKey(ref: subject.ref, revision: browse.watchStateRevision)) {
             guard loadedRevision != browse.watchStateRevision else { return }
             await load()
         }
+        .task(id: subject.ref) { await loadNeighbors() }
         .task(id: seasonKey) { await loadEpisodes() }
         .task(id: seasonKey) { await loadSeasonExtras() }
     }
@@ -77,7 +89,7 @@ struct MacDetailView: View {
             summaryView.padding(.horizontal, MacMetrics.pageMargin)
         }
         // A catalog title (TMDB) has no seasons of its own to list.
-        if isSeries, !item.isMetadataOnly { episodesSection }
+        if isSeries, !subject.isMetadataOnly { episodesSection }
         MacDetailExtras(detail: detail?.adding(extras: seasonExtras))
         if !members.isEmpty {
             MacRail(title: String(localized: "In This Collection"), kind: .poster, items: members) { member, width in
@@ -98,7 +110,9 @@ struct MacDetailView: View {
         let episode = playTarget.flatMap {
             EpisodePicker.episodeDescription(for: $0, overview: nil, on: shown.kind)
         }
-        let summary = episode?.body ?? shown.overview ?? ""
+        let overview = shown.overview ?? ""
+        let hidden = !overview.isEmpty && Spoilers.hides(shown, when: hidesSpoilers)
+        let summary = episode?.body ?? (hidden ? Spoilers.hiddenSummary : overview)
         VStack(alignment: .leading, spacing: 6) {
             if let tagline = detail?.tagline, !tagline.isEmpty {
                 Text(verbatim: tagline).font(.headline).foregroundStyle(.secondary)
@@ -175,21 +189,16 @@ struct MacDetailView: View {
 
     @ViewBuilder
     private var seasonPicker: some View {
-        let title = currentSeason.map(seasonLabel) ?? String(localized: "Episodes")
+        let title = currentSeason?.seasonLabel ?? String(localized: "Episodes")
         if seasons.count > 1 {
             Picker("Season", selection: $seasonKey) {
-                ForEach(seasons) { Text(verbatim: seasonLabel($0)).tag(Optional($0.ref)) }
+                ForEach(seasons) { Text(verbatim: $0.seasonLabelWithProgress).tag(Optional($0.ref)) }
             }
             .pickerStyle(.menu)
             .fixedSize()
         } else {
             Text(verbatim: title).font(.title3.bold()).accessibilityAddTraits(.isHeader)
         }
-    }
-
-    private func seasonLabel(_ season: MediaItem) -> String {
-        guard let index = season.seasonNumber else { return season.displayTitle }
-        return index == 0 ? String(localized: "Specials") : String(localized: "Season \(index)")
     }
 
     // MARK: - Play target
@@ -202,9 +211,27 @@ struct MacDetailView: View {
         return MediaItem.nextUp(in: episodes)
     }
 
+    /// Turns the page into a neighbouring episode's, so Back still leads to where it was opened from.
+    private func step(to episode: MediaItem) {
+        neighbors = (nil, nil)
+        detail = nil
+        error = nil
+        loadedRevision = nil
+        summaryExpanded = false
+        stepped = episode
+    }
+
+    private func loadNeighbors() async {
+        let episode = subject
+        guard episode.kind == .episode, !episode.isMetadataOnly, let provider = try? browse.provider(for: episode.ref) else { return }
+        let found = await EpisodePicker.neighbors(of: episode, provider: provider)
+        if !Task.isCancelled { neighbors = found }
+    }
+
     // MARK: - Loading
 
     private func load() async {
+        let item = subject
         do {
             // A title on no server, from a catalog (TMDB), is that catalog's detail alone, as on tvOS.
             if browse.provider(for: item.ref.providerID) == nil,
@@ -214,6 +241,7 @@ struct MacDetailView: View {
                     if !Task.isCancelled { error = String(localized: "Try again in a moment.") }
                     return
                 }
+                guard item.ref == subject.ref else { return }
                 detail = loaded
                 error = nil
                 loadedRevision = browse.watchStateRevision
@@ -221,6 +249,8 @@ struct MacDetailView: View {
             }
             let provider = try browse.provider(for: item.ref)
             let loaded = try await provider.fullDetail(for: item.ref)
+            // The arrows may have moved the page on while this one loaded.
+            guard item.ref == subject.ref else { return }
             detail = loaded
             error = nil
             switch loaded.item.kind {

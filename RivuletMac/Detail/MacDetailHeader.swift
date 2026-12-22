@@ -9,6 +9,9 @@ struct MacDetailHeader: View {
     let item: MediaItem
     let detail: MediaItemDetail?
     let playTarget: MediaItem?
+    let seasons: [MediaItem]
+    let neighbors: (previous: MediaItem?, next: MediaItem?)
+    let onStep: (MediaItem) -> Void
     let isLoading: Bool
     let width: CGFloat
 
@@ -23,6 +26,7 @@ struct MacDetailHeader: View {
     /// What Versions plays (a show's Play episode) and the other copies of it.
     @State private var versionSubject: MediaItemDetail?
     @State private var otherCopies: [VersionPicker.Copy] = []
+    @State private var hasNeighbors = false
 
     private var height: CGFloat { min(max(width * 0.42, 380), 640) }
     private var canPlay: Bool { IOSPlaybackGate.canPlay(item.ref) }
@@ -74,11 +78,7 @@ struct MacDetailHeader: View {
         VStack(alignment: .leading, spacing: 10) {
             MacResolvedLogo(item: item, fallbackTitle: item.showTitle, maxWidth: 400, maxHeight: 120,
                             fallbackFont: .largeTitle.bold(), alignment: .bottomLeading, textAlignment: .leading)
-            if item.kind == .episode || item.kind == .season {
-                Text([item.episodeCode, item.displayTitle].compactMap { $0 }.joined(separator: " · "))
-                    .font(.headline)
-                    .foregroundStyle(.white)
-            }
+            if item.kind == .episode || item.kind == .season { episodeTitle }
             HStack(spacing: 8) {
                 Text(metadataItems.joined(separator: " · "))
                 if let rating = detail?.contentRating ?? item.contentRating, !rating.isEmpty {
@@ -88,6 +88,15 @@ struct MacDetailHeader: View {
             .font(.subheadline)
             .foregroundStyle(.white.opacity(0.8))
             .lineLimit(1)
+            if item.kind == .show {
+                let parts = SeriesProgress.parts(seasons: SeriesProgress.seasonCount(seasons), progress: item.childProgress)
+                if !parts.isEmpty {
+                    Text(verbatim: parts.joined(separator: " · "))
+                        .font(.subheadline)
+                        .foregroundStyle(.white.opacity(0.8))
+                        .lineLimit(1)
+                }
+            }
             actionRow.padding(.top, 6)
             if let target = playTarget, target.id != item.id, let code = target.episodeCode {
                 Text([code, target.title].joined(separator: " · "))
@@ -96,6 +105,36 @@ struct MacDetailHeader: View {
                     .lineLimit(1)
             }
         }
+    }
+
+    /// The episode's number and title between the arrows to the ones either side of it. An episode
+    /// with neither gets no arrows; at one end that arrow is dimmed.
+    private var episodeTitle: some View {
+        HStack(spacing: 14) {
+            if hasNeighbors { stepButton("chevron.left", label: "Previous Episode", to: neighbors.previous) }
+            Text([item.episodeCode, item.displayTitle].compactMap { $0 }.joined(separator: " · "))
+                .font(.headline)
+                .foregroundStyle(.white)
+            if hasNeighbors { stepButton("chevron.right", label: "Next Episode", to: neighbors.next) }
+        }
+        .onChange(of: neighbors.previous?.ref, initial: true) { keepNeighbors() }
+        .onChange(of: neighbors.next?.ref) { keepNeighbors() }
+    }
+
+    /// The arrows stay in place while the next episode's own neighbours load.
+    private func keepNeighbors() {
+        if neighbors.previous != nil || neighbors.next != nil { hasNeighbors = true }
+    }
+
+    private func stepButton(_ symbol: String, label: LocalizedStringKey, to episode: MediaItem?) -> some View {
+        Button { if let episode { onStep(episode) } } label: {
+            Image(systemName: symbol).font(.headline).frame(width: 24, height: 24).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(.white.opacity(episode == nil ? 0.3 : 1))
+        .disabled(episode == nil)
+        .help(label)
+        .accessibilityLabel(label)
     }
 
     private var actionRow: some View {

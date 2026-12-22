@@ -62,7 +62,7 @@ final class AboutCollectionCell: UICollectionViewCell {
             contentView.addSubview(card)
         }
         leftCard.onSelect = { [weak self] in
-            guard let self, let d = self.currentDetail, !(d.item.overview ?? "").isEmpty else { return }
+            guard let self, let d = self.currentDetail, !(d.item.spoilerSafeOverview ?? "").isEmpty else { return }
             self.onSelectSynopsis?(d)
         }
         rightCard.onSelect = { [weak self] in
@@ -260,7 +260,7 @@ final class AboutCollectionCell: UICollectionViewCell {
         titleLabel.text = detail.item.title
         genresLabel.text = detail.genres.prefix(3).joined(separator: ", ")
         genresLabel.isHidden = detail.genres.isEmpty
-        synopsisText = detail.item.overview ?? ""
+        synopsisText = detail.item.spoilerSafeOverview ?? ""
         synopsisWidth = 0
         setNeedsLayout()
 
@@ -287,7 +287,7 @@ final class AboutCollectionCell: UICollectionViewCell {
 
         // Selectability: synopsis is clickable when there's an overview; advisory
         // when there's rich CSM (topics/paragraph worth a popup).
-        leftCard.selectable = !(detail.item.overview ?? "").isEmpty
+        leftCard.selectable = !(detail.item.spoilerSafeOverview ?? "").isEmpty
         rightCard.selectable = advisory?.hasRichDetail ?? false
 
         ratingsGrid.configure(detail.ratings)

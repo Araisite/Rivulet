@@ -56,7 +56,9 @@ extension LibraryFilterOptions {
                 case .dolbyVision: fieldNames.contains("dovi")
                 }
             },
-            codecs: codecs.map(\.key).filter { VersionPicker.standardCodecName($0) != nil }
+            codecs: codecs.map(\.key).filter { VersionPicker.standardCodecName($0) != nil },
+            // Only a TV library lists it.
+            offersInProgress: fieldNames.contains("unwatchedLeaves")
         )
     }
 }

@@ -24,7 +24,17 @@ struct IOSPlexDetailView: View {
     @State private var loadedRevision: Int?
     @State private var summaryExpanded = false
 
-    private var shown: MediaItem { detail?.item ?? item }
+    /// The episode the arrows moved this page to; nil is the one it was opened on.
+    @State private var stepped: MediaItem?
+    /// The episodes either side of the one shown.
+    @State private var neighbors: (previous: MediaItem?, next: MediaItem?)
+    @AppStorage(Spoilers.key) private var hidesSpoilers = false
+
+    /// What the page is about, before its detail loads.
+    private var subject: MediaItem { stepped ?? item }
+    private var shown: MediaItem { detail?.item ?? subject }
+
+    private struct LoadKey: Hashable { let ref: MediaItemRef; let revision: Int }
 
     /// A season opens its show: only the season picker shows one season.
     init(item: MediaItem) { self.item = item.seasonShow ?? item }
@@ -39,6 +49,9 @@ struct IOSPlexDetailView: View {
                         item: shown,
                         detail: detail,
                         playTarget: playTarget,
+                        seasons: seasons,
+                        neighbors: neighbors,
+                        onStep: step,
                         isLoading: detail == nil && error == nil,
                         size: CGSize(width: proxy.size.width, height: proxy.size.height + proxy.safeAreaInsets.top)
                     )
@@ -61,10 +74,11 @@ struct IOSPlexDetailView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(removing: .title)
         .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
-        .task(id: browse.watchStateRevision) {
+        .task(id: LoadKey(ref: subject.ref, revision: browse.watchStateRevision)) {
             guard loadedRevision != browse.watchStateRevision else { return }
             await load()
         }
+        .task(id: subject.ref) { await loadNeighbors() }
         .task(id: seasonKey) { await loadEpisodes() }
         .task(id: seasonKey) { await loadSeasonExtras() }
     }
@@ -82,10 +96,10 @@ struct IOSPlexDetailView: View {
         }) {
             summaryView(episode.body, prefix: episode.prefix).padding(.horizontal, leading)
         } else if let summary = shown.overview, !summary.isEmpty {
-            summaryView(summary).padding(.horizontal, leading)
+            summaryView(Spoilers.hides(shown, when: hidesSpoilers) ? Spoilers.hiddenSummary : summary).padding(.horizontal, leading)
         }
         // A catalog title (TMDB) has no seasons of its own to list.
-        if isSeries, !item.isMetadataOnly {
+        if isSeries, !subject.isMetadataOnly {
             episodesSection(leading: leading)
         }
         IOSPlexExtrasRow(detail: detail?.adding(extras: seasonExtras))
@@ -156,7 +170,7 @@ struct IOSPlexDetailView: View {
             Menu {
                 if seasons.count > 1 {
                     Picker("Season", selection: $seasonKey) {
-                        ForEach(seasons) { Text($0.seasonLabel).tag(Optional($0.ref)) }
+                        ForEach(seasons) { Text($0.seasonLabelWithProgress).tag(Optional($0.ref)) }
                     }
                 }
                 if let season = currentSeason, canDownload {
@@ -177,7 +191,7 @@ struct IOSPlexDetailView: View {
         }
     }
 
-    private var canDownload: Bool { browse.canDownload(item) }
+    private var canDownload: Bool { browse.canDownload(subject) }
 
     // MARK: - Play target
 
@@ -190,9 +204,27 @@ struct IOSPlexDetailView: View {
         return MediaItem.nextUp(in: episodes)
     }
 
+    /// Turns the page into a neighbouring episode's, so Back still leads to where it was opened from.
+    private func step(to episode: MediaItem) {
+        neighbors = (nil, nil)
+        detail = nil
+        error = nil
+        loadedRevision = nil
+        summaryExpanded = false
+        stepped = episode
+    }
+
+    private func loadNeighbors() async {
+        let episode = subject
+        guard episode.kind == .episode, !episode.isMetadataOnly, let provider = try? browse.provider(for: episode.ref) else { return }
+        let found = await EpisodePicker.neighbors(of: episode, provider: provider)
+        if !Task.isCancelled { neighbors = found }
+    }
+
     // MARK: - Loading
 
     private func load() async {
+        let item = subject
         do {
             // A title on no server, from a catalog (TMDB), is that catalog's detail alone, as on tvOS.
             if browse.provider(for: item.ref.providerID) == nil,
@@ -202,6 +234,7 @@ struct IOSPlexDetailView: View {
                     if !Task.isCancelled { error = String(localized: "Try again in a moment.") }
                     return
                 }
+                guard item.ref == subject.ref else { return }
                 detail = loaded
                 error = nil
                 loadedRevision = browse.watchStateRevision
@@ -209,6 +242,8 @@ struct IOSPlexDetailView: View {
             }
             let provider = try browse.provider(for: item.ref)
             let loaded = try await provider.fullDetail(for: item.ref)
+            // The arrows may have moved the page on while this one loaded.
+            guard item.ref == subject.ref else { return }
             detail = loaded
             error = nil
             switch loaded.item.kind {
@@ -283,6 +318,9 @@ private struct IOSPlexDetailHeader: View {
     let item: MediaItem
     let detail: MediaItemDetail?
     let playTarget: MediaItem?
+    let seasons: [MediaItem]
+    let neighbors: (previous: MediaItem?, next: MediaItem?)
+    let onStep: (MediaItem) -> Void
     let isLoading: Bool
     /// Screen size including the area under the navigation bar.
     let size: CGSize
@@ -296,6 +334,7 @@ private struct IOSPlexDetailHeader: View {
     /// What Versions plays (a show's Play episode) and the other copies of it.
     @State private var versionSubject: MediaItemDetail?
     @State private var otherCopies: [VersionPicker.Copy] = []
+    @State private var hasNeighbors = false
 
     private var isWide: Bool { size.width > size.height }
 
@@ -367,12 +406,7 @@ private struct IOSPlexDetailHeader: View {
                 alignment: isWide ? .bottomLeading : .bottom,
                 textAlignment: isWide ? .leading : .center
             )
-            if item.kind == .episode || item.kind == .season {
-                Text([item.episodeCode, item.displayTitle].compactMap { $0 }.joined(separator: " · "))
-                    .font(.headline)
-                    .foregroundStyle(.white)
-                    .multilineTextAlignment(isWide ? .leading : .center)
-            }
+            if item.kind == .episode || item.kind == .season { episodeTitle }
             HStack(spacing: 8) {
                 Text(metadataItems.joined(separator: " · "))
                 if let rating = detail?.contentRating ?? item.contentRating, !rating.isEmpty {
@@ -382,6 +416,15 @@ private struct IOSPlexDetailHeader: View {
             .font(.subheadline)
             .foregroundStyle(.white.opacity(0.8))
             .lineLimit(1)
+            if item.kind == .show {
+                let parts = SeriesProgress.parts(seasons: SeriesProgress.seasonCount(seasons), progress: item.childProgress)
+                if !parts.isEmpty {
+                    Text(verbatim: parts.joined(separator: " · "))
+                        .font(.subheadline)
+                        .foregroundStyle(.white.opacity(0.8))
+                        .lineLimit(1)
+                }
+            }
 
             actionRow.padding(.top, 6)
 
@@ -392,6 +435,36 @@ private struct IOSPlexDetailHeader: View {
                     .lineLimit(1)
             }
         }
+    }
+
+    /// The episode's number and title between the arrows to the ones either side of it. An episode
+    /// with neither gets no arrows; at one end that arrow is dimmed.
+    private var episodeTitle: some View {
+        HStack(spacing: 14) {
+            if hasNeighbors { stepButton("chevron.left", label: "Previous Episode", to: neighbors.previous) }
+            Text([item.episodeCode, item.displayTitle].compactMap { $0 }.joined(separator: " · "))
+                .font(.headline)
+                .foregroundStyle(.white)
+                .multilineTextAlignment(isWide && !hasNeighbors ? .leading : .center)
+            if hasNeighbors { stepButton("chevron.right", label: "Next Episode", to: neighbors.next) }
+        }
+        .onChange(of: neighbors.previous?.ref, initial: true) { keepNeighbors() }
+        .onChange(of: neighbors.next?.ref) { keepNeighbors() }
+    }
+
+    /// The arrows stay in place while the next episode's own neighbours load.
+    private func keepNeighbors() {
+        if neighbors.previous != nil || neighbors.next != nil { hasNeighbors = true }
+    }
+
+    private func stepButton(_ symbol: String, label: LocalizedStringKey, to episode: MediaItem?) -> some View {
+        Button { if let episode { onStep(episode) } } label: {
+            Image(systemName: symbol).font(.headline).frame(width: 44, height: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(.white.opacity(episode == nil ? 0.3 : 1))
+        .disabled(episode == nil)
+        .accessibilityLabel(label)
     }
 
     /// Play fills the row; watched state lives in More. Accessibility sizes stack the circles below.

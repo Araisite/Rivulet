@@ -571,6 +571,23 @@ final class ExpandedDetailContainerView: UIView {
     /// snapshot rebuild would knock focus out of the rail.
     func refreshWatchState() {
         belowFoldCollection.refreshWatchState()
+        refreshSeasonProgress()
+    }
+
+    /// Re-reads each season's check or count into the pills already there, which may hold focus.
+    private func refreshSeasonProgress() {
+        guard hasSeasonPills, let item, let showRef = item.kind == .show ? item.ref : item.grandparentRef ?? item.parentRef,
+              let provider = MediaProviderRegistry.shared.provider(for: item.ref.providerID) else { return }
+        let shown = seasonRefIDs
+        Task { [weak self] in
+            guard let seasons = try? await provider.children(of: showRef),
+                  let self, self.seasonRefIDs == shown else { return }
+            let fresh = Dictionary(seasons.map { ($0.ref.itemID, $0) }, uniquingKeysWith: { a, _ in a })
+            self.seasonItems = self.seasonItems.map { fresh[$0.ref.itemID] ?? $0 }
+            for (id, pill) in zip(shown, self.seasonPills) {
+                if let season = fresh[id] { pill.setProgress(SeasonProgress(season)) }
+            }
+        }
     }
 
     /// Stores a re-fetched copy of the same item without the `didSet` rail rebuild.
@@ -652,13 +669,14 @@ final class ExpandedDetailContainerView: UIView {
         // are the show's first four.
         for (i, thumb) in peekThumbImageViews.enumerated() {
             let epIndex = i - 1
+            let isSpoiler = episodes.indices.contains(epIndex) && Spoilers.hides(episodes[epIndex])
             if epIndex >= 0, epIndex < episodes.count,
                let url = episodes[epIndex].artwork.thumbnail ?? episodes[epIndex].artwork.poster {
                 Task { [weak self, weak thumb] in
                     let image = await ImageCacheManager.shared.image(for: url)
                     await MainActor.run {
                         guard let self, self.peekEpisodesToken == token, let thumb else { return }
-                        thumb.image = image
+                        thumb.image = isSpoiler ? image?.spoilerBlurred : image
                     }
                 }
             } else {
@@ -711,14 +729,14 @@ final class ExpandedDetailContainerView: UIView {
     /// Applies the loader's seasons, with the one to open on already resolved.
     func applySeasons(_ seasons: [MediaItem], selectedIndex: Int) {
         seasonItems = seasons
-        setSeasonPills(seasons.map { SeasonPillView.seasonLabel(for: $0) },
+        setSeasonPills(seasons.map { SeasonPillView.seasonLabel(for: $0) }, progress: seasons.map(SeasonProgress.init),
                        seasonRefIDs: seasons.map { $0.ref.itemID },
                        selectedIndex: selectedIndex)
     }
 
     /// Internal (not private) so the layout test can drive the row without a
     /// provider round-trip — the overflow behaviour is pure Auto Layout.
-    func setSeasonPills(_ labels: [String], seasonRefIDs refIDs: [String], selectedIndex: Int) {
+    func setSeasonPills(_ labels: [String], progress: [SeasonProgress?] = [], seasonRefIDs refIDs: [String], selectedIndex: Int) {
         seasonPillRow.arrangedSubviews.forEach { $0.removeFromSuperview() }
         seasonPills.removeAll()
         seasonRefIDs = refIDs
@@ -730,7 +748,8 @@ final class ExpandedDetailContainerView: UIView {
         selectedSeasonIndex = min(selectedIndex, labels.count - 1)
         for (i, label) in labels.enumerated() {
             let pill = SeasonPillView()
-            pill.configure(label: label, isSelected: i == selectedSeasonIndex)
+            pill.configure(label: label, progress: i < progress.count ? progress[i] : nil,
+                           isSelected: i == selectedSeasonIndex)
             // ATV+ switches the season on FOCUS (move), not on press: as the user
             // moves Left/Right across the pills, the episode rail live-scrolls to
             // each season. The focused pill becomes the selected/current season.

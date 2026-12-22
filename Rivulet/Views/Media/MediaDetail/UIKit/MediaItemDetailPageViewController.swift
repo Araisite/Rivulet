@@ -50,9 +50,12 @@ final class MediaItemDetailPageViewController: UIViewController {
     private let extrasShelf = ExtrasShelfView(leading: PreviewCarouselGeometry.expandedChromeInset)
     private var hasExtras = false
     private var infoTopConstraint: NSLayoutConstraint!
+    /// The light upper half of the lower page; the info columns start under it when there are no extras.
+    private let belowFoldTopHalf = UILayoutGuide()
 
     // Hero rows (async-filled ones start hidden so the stack doesn't reserve a gap).
     private let showTitleLabel = UILabel()
+    private let titleLabel = UILabel()
     private let genreRatingRow = UIStackView()
     private let genreLabel = UILabel()
     private let ratingBadge = MediaItemDetailPageViewController.badge()
@@ -69,6 +72,10 @@ final class MediaItemDetailPageViewController: UIViewController {
     private weak var watchlistButton: FocusableActionButton?
     private weak var actionRow: UIStackView?
     private weak var versionsButton: FocusableActionButton?
+    private weak var previousButton: FocusableActionButton?
+    private weak var nextButton: FocusableActionButton?
+    /// The episodes either side of this one, which the two arrows show in place.
+    private var neighbors: (previous: MediaItem?, next: MediaItem?)
     /// Other copies of the episode, from other libraries and servers.
     private var otherCopies: [VersionPicker.Copy] = []
     private var copiesTask: Task<Void, Never>?
@@ -177,6 +184,7 @@ final class MediaItemDetailPageViewController: UIViewController {
 
         loadBackdrop()
         loadDetail()
+        loadNeighbors()
 
         // Issue #228: this page is seeded from an immutable snapshot, so
         // playing the episode and coming back left it showing the old state.
@@ -239,7 +247,7 @@ final class MediaItemDetailPageViewController: UIViewController {
     override var preferredFocusEnvironments: [UIFocusEnvironment] {
         if scrollStage == 1, hasExtras, let card = extrasShelf.firstCard { return [card] }
         if scrollStage > 0 { return [infoColumns] }
-        if let lastFocusedHeroButton, lastFocusedHeroButton.isDescendant(of: heroContent) {
+        if let lastFocusedHeroButton, lastFocusedHeroButton.isEnabled, lastFocusedHeroButton.isDescendant(of: heroContent) {
             return [lastFocusedHeroButton]
         }
         if let playButton { return [playButton] }
@@ -291,7 +299,8 @@ final class MediaItemDetailPageViewController: UIViewController {
         textColumn.setCustomSpacing(6, after: showTitleLabel)
 
         // 2. Episode/item title (large). Both titles cap at 600 wide.
-        let titleLabel = label(item.title, size: 48, weight: .bold, alpha: 1)
+        style(titleLabel, size: 48, weight: .bold, alpha: 1)
+        titleLabel.text = item.title
         textColumn.addArrangedSubview(titleLabel)
         for l in [showTitleLabel, titleLabel] {
             l.widthAnchor.constraint(lessThanOrEqualToConstant: 600).isActive = true
@@ -315,8 +324,7 @@ final class MediaItemDetailPageViewController: UIViewController {
         // 4. Synopsis with a bold "S2, E1:" prefix.
         style(synopsisLabel, size: 23, weight: .medium, alpha: 0.9)
         synopsisLabel.numberOfLines = 4
-        synopsisLabel.attributedText = synopsisAttributed()
-        synopsisLabel.isHidden = (synopsisLabel.attributedText?.length ?? 0) == 0
+        applySynopsis()
         synopsisLabel.widthAnchor.constraint(lessThanOrEqualToConstant: 860).isActive = true
         textColumn.addArrangedSubview(synopsisLabel)
 
@@ -354,7 +362,7 @@ final class MediaItemDetailPageViewController: UIViewController {
 
         // The top half is just the blurred backdrop; the BOTTOM HALF gets a dark
         // background that the columns sit on.
-        let topHalf = UILayoutGuide()
+        let topHalf = belowFoldTopHalf
         belowFold.addLayoutGuide(topHalf)
         let darkBG = UIView()
         darkBG.translatesAutoresizingMaskIntoConstraints = false
@@ -453,12 +461,7 @@ final class MediaItemDetailPageViewController: UIViewController {
         let watchlist = FocusableActionButton.circle(systemImage: "plus")
         watchlistButton = watchlist
         watchlist.onPrimaryAction = { [weak self] in self?.toggleWatchlist() }
-        let ref = item.ref
-        Task { [weak self] in
-            guard let p = MediaProviderRegistry.shared.provider(for: ref.providerID) else { return }
-            let on = await p.isOnWatchlist(ref)
-            await MainActor.run { self?.onWatchlist = on; self?.updateWatchlistIcon() }
-        }
+        loadWatchlistState()
 
         let row = UIStackView(arrangedSubviews: [pill, watched, watchlist])
         actionRow = row
@@ -476,6 +479,98 @@ final class MediaItemDetailPageViewController: UIViewController {
         row.spacing = HeroPillButton.rowGap
         row.alignment = .center
         return row
+    }
+
+    private func loadWatchlistState() {
+        let ref = item.ref
+        Task { [weak self] in
+            guard let p = MediaProviderRegistry.shared.provider(for: ref.providerID) else { return }
+            let on = await p.isOnWatchlist(ref)
+            guard let self, self.item.ref == ref else { return }
+            self.onWatchlist = on
+            self.updateWatchlistIcon()
+        }
+    }
+
+    // MARK: - Previous and next episode
+
+    /// Finds the episodes either side, then shows the two arrows at the end of the row. An episode
+    /// with neither (a lone special, a film) gets no arrows; at one end that arrow is dimmed.
+    private func loadNeighbors() {
+        guard item.kind == .episode, !item.isMetadataOnly, let provider else { return }
+        let episode = item
+        Task { [weak self] in
+            let found = await EpisodePicker.neighbors(of: episode, provider: provider)
+            guard let self, self.item.ref == episode.ref else { return }
+            self.neighbors = found
+            self.updateNeighborButtons()
+        }
+    }
+
+    private func updateNeighborButtons() {
+        if previousButton == nil, let row = actionRow, neighbors.previous != nil || neighbors.next != nil {
+            let previous = FocusableActionButton.circle(systemImage: "chevron.left")
+            previous.accessibilityLabel = String(localized: "Previous Episode")
+            previous.onPrimaryAction = { [weak self] in self?.showNeighbor(self?.neighbors.previous) }
+            let next = FocusableActionButton.circle(systemImage: "chevron.right")
+            next.accessibilityLabel = String(localized: "Next Episode")
+            next.onPrimaryAction = { [weak self] in self?.showNeighbor(self?.neighbors.next) }
+            row.addArrangedSubview(previous)
+            row.addArrangedSubview(next)
+            previousButton = previous
+            nextButton = next
+        }
+        let focused = [previousButton, nextButton].compactMap { $0 }.first { $0.isFocused }
+        previousButton?.isEnabled = neighbors.previous != nil
+        nextButton?.isEnabled = neighbors.next != nil
+        // The arrow under focus just ran out of episodes: its twin takes over, which leads back.
+        if let focused, !focused.isEnabled {
+            lastFocusedHeroButton = focused === nextButton ? previousButton : nextButton
+            setNeedsFocusUpdate()
+            updateFocusIfNeeded()
+        }
+    }
+
+    private func showNeighbor(_ episode: MediaItem?) {
+        guard scrollStage == 0, let episode else { return }
+        show(episode)
+    }
+
+    /// Turns this page into `episode`'s, so Menu still leads back to where the page was opened from
+    /// and focus stays on the arrow.
+    private func show(_ episode: MediaItem) {
+        // The arrow is dead until its own neighbours are known, or a quick second press would repeat this one.
+        neighbors = (nil, nil)
+        item = episode
+        detail = nil
+        copiesTask?.cancel()
+        copiesTask = nil
+        otherCopies = []
+        isWatched = episode.isWatched
+        resumeOffset = episode.userState.viewOffset
+        versionsButton?.removeFromSuperview()
+        versionsButton = nil
+        hideExtras()
+        UIView.transition(with: textColumn, duration: 0.25, options: [.transitionCrossDissolve, .allowUserInteraction]) { [self] in
+            titleLabel.text = episode.title
+            belowFoldTitle.text = episode.title
+            ratingBadge.text = episode.contentRating
+            ratingBadge.isHidden = (episode.contentRating ?? "").isEmpty
+            applySynopsis()
+            dateLabel.text = dateRuntimeText()
+            badgeRow.arrangedSubviews.forEach { $0.removeFromSuperview() }
+            watchedButton?.setIcon(isWatched ? "checkmark.circle.fill" : "checkmark")
+            playTitleLabel?.text = playPillTitle
+        }
+        loadWatchlistState()
+        loadBackdrop()
+        loadDetail()
+        loadNeighbors()
+    }
+
+    private func applySynopsis() {
+        synopsisLabel.attributedText = synopsisAttributed()
+        synopsisLabel.isHidden = (synopsisLabel.attributedText?.length ?? 0) == 0
     }
 
     private func makeMetadataOnlyActionRow() -> UIView {
@@ -522,7 +617,8 @@ final class MediaItemDetailPageViewController: UIViewController {
 
     /// Synopsis with a BOLD "S2, E1:" prefix, regular body.
     private func synopsisAttributed() -> NSAttributedString? {
-        guard let overview = item.overview, !overview.isEmpty else { return nil }
+        guard var overview = item.overview, !overview.isEmpty else { return nil }
+        if Spoilers.hides(item) { overview = Spoilers.hiddenSummary }
         let body = NSMutableAttributedString()
         let color = UIColor.white.withAlphaComponent(0.9)
         if let s = item.seasonNumber, let e = item.episodeNumber {
@@ -564,7 +660,11 @@ final class MediaItemDetailPageViewController: UIViewController {
                 if !showGenres.isEmpty { await MainActor.run { self.setGenres(showGenres) } }
                 return
             }
-            await MainActor.run { self.applyDetail(detail, fallbackGenres: showGenres) }
+            await MainActor.run {
+                // The arrows may have moved the page on while this one loaded.
+                guard self.item.ref == itemRef else { return }
+                self.applyDetail(detail, fallbackGenres: showGenres)
+            }
         }
     }
 
@@ -609,6 +709,16 @@ final class MediaItemDetailPageViewController: UIViewController {
         infoTopConstraint.isActive = true
     }
 
+    private func hideExtras() {
+        guard hasExtras else { return }
+        hasExtras = false
+        extrasShelf.isHidden = true
+        extrasShelf.alpha = 0
+        infoTopConstraint.isActive = false
+        infoTopConstraint = infoColumns.topAnchor.constraint(equalTo: belowFoldTopHalf.bottomAnchor, constant: 56)
+        infoTopConstraint.isActive = true
+    }
+
     /// Versions button after Watchlist while the episode's files and its other copies add up to two
     /// or more. The first detail also asks the other libraries and servers for copies.
     private func addVersionsButton(_ detail: MediaItemDetail) {
@@ -617,7 +727,7 @@ final class MediaItemDetailPageViewController: UIViewController {
             if !servers.isEmpty {
                 copiesTask = Task { [weak self] in
                     let found = await TitleCopies.versions(of: detail, on: servers)
-                    guard let self, let detail = self.detail else { return }
+                    guard !Task.isCancelled, let self, let detail = self.detail else { return }
                     self.otherCopies = found.copies
                     self.addVersionsButton(detail)
                 }
@@ -673,7 +783,12 @@ final class MediaItemDetailPageViewController: UIViewController {
     /// page is already laid out from.
     private func applyWatchState(from refreshed: MediaItem) {
         guard refreshed.ref == item.ref else { return }
+        let wasHidden = Spoilers.hides(item)
         item = refreshed
+        if Spoilers.hides(item) != wasHidden {
+            applySynopsis()
+            loadBackdrop()
+        }
         isWatched = refreshed.isWatched
         resumeOffset = refreshed.userState.viewOffset
         watchedButton?.setIcon(isWatched ? "checkmark.circle.fill" : "checkmark")
@@ -745,20 +860,19 @@ final class MediaItemDetailPageViewController: UIViewController {
             ? item.artwork.backdrop ?? item.parentArtwork?.backdrop ?? item.artwork.thumbnail
             : item.artwork.thumbnail ?? item.artwork.backdrop ?? item.artwork.poster
         guard let url else { return }
+        let ref = item.ref
         Task { [weak self] in
             let image = await ImageCacheManager.shared.image(for: url, quality: .full)
-            await MainActor.run { self?.backdrop.image = image }
+            guard let self, self.item.ref == ref else { return }
+            let shown = Spoilers.hides(self.item) ? image?.spoilerBlurred : image
+            guard self.backdrop.image != nil else { self.backdrop.image = shown; return }
+            UIView.transition(with: self.backdrop, duration: 0.35, options: .transitionCrossDissolve) {
+                self.backdrop.image = shown
+            }
         }
     }
 
     // MARK: - Helpers
-
-    private func label(_ text: String, size: CGFloat, weight: UIFont.Weight, alpha: CGFloat) -> UILabel {
-        let l = UILabel()
-        style(l, size: size, weight: weight, alpha: alpha)
-        l.text = text
-        return l
-    }
 
     private func style(_ l: UILabel, size: CGFloat, weight: UIFont.Weight, alpha: CGFloat) {
         l.translatesAutoresizingMaskIntoConstraints = false
