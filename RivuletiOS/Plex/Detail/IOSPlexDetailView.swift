@@ -335,6 +335,7 @@ private struct IOSPlexDetailHeader: View {
     @State private var versionSubject: MediaItemDetail?
     @State private var otherCopies: [VersionPicker.Copy] = []
     @State private var hasNeighbors = false
+    @State private var findingVersions = false
 
     private var isWide: Bool { size.width > size.height }
 
@@ -507,8 +508,12 @@ private struct IOSPlexDetailHeader: View {
                     }
                 }
                 if canPlay, let subject = versionSubject {
-                    let options = VersionPicker.options(for: subject, copies: otherCopies)
-                    if !options.isEmpty { versionMenu(options, subject: subject.item) }
+                    if subject.versionLoader != nil {
+                        findVersionsButton(subject)
+                    } else {
+                        let options = VersionPicker.options(for: subject, copies: otherCopies)
+                        if !options.isEmpty { IOSVersionMenu(options: options, subject: subject.item) }
+                    }
                 }
                 if item.isPlayable, canDownload {
                     IOSDownloadButton(item: item)
@@ -609,26 +614,25 @@ private struct IOSPlexDetailHeader: View {
         }
     }
 
-    /// Plays one of the title's files, or another copy's, instead of the best one.
-    private func versionMenu(_ options: [VersionPicker.Option], subject: MediaItem) -> some View {
-        Menu {
-            ForEach(Array(zip(options.indices, VersionPicker.labels(for: options))), id: \.0) { index, label in
-                Button(label) {
-                    switch VersionPicker.pick(options[index], playTarget: nil, shown: subject) {
-                    case .version(let id): actions.playVersion(subject, id)
-                    case .item(let copy, let id):
-                        // The copy carries this page's resume point when that is further in.
-                        let offset = copy.userState.viewOffset
-                        actions.playCopy(copy, id, offset > 0 ? offset : nil)
-                    }
-                }
+    /// Asks a server that holds a title's versions back; the menu takes this button's place.
+    private func findVersionsButton(_ subject: MediaItemDetail) -> some View {
+        Button {
+            findingVersions = true
+            Task {
+                let loaded = await VersionPicker.loadVersions(of: subject)
+                findingVersions = false
+                if let loaded, versionSubject?.item.ref == subject.item.ref { versionSubject = loaded }
             }
         } label: {
-            Image(systemName: "square.stack.3d.up").frame(width: 22, height: 22)
+            Group {
+                if findingVersions { ProgressView() } else { Image(systemName: "square.stack.3d.up") }
+            }
+            .frame(width: 22, height: 22)
         }
         .buttonStyle(.glass)
         .buttonBorderShape(.circle)
-        .accessibilityLabel("Version")
+        .disabled(findingVersions)
+        .accessibilityLabel("Find Versions")
     }
 
     private func circleButton(_ symbol: String, label: LocalizedStringKey, action: @escaping () -> Void) -> some View {

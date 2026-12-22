@@ -210,11 +210,19 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
 
     // MARK: - Skip Marker State
     @Published private(set) var activeMarker: PlexMarker? {
-        didSet { if (activeMarker == nil) != (oldValue == nil) { skipPillDismissed = false } }
+        didSet {
+            guard (activeMarker == nil) != (oldValue == nil) else { return }
+            skipPillDismissed = false
+            // The next marker's Skip gets its own full time, even when it follows at once.
+            skipPillFadeTask?.cancel()
+            skipPillFadeTask = nil
+        }
     }
     @Published private(set) var showSkipButton = false
-    /// Menu hid the pill for this marker or this Up Next fold; it still shows in the controls (#556).
+    /// Menu or the fade hid the pill for this marker or this Up Next fold; it still shows in the controls (#556).
     @Published private(set) var skipPillDismissed = false
+    private var skipPillFadeTask: Task<Void, Never>?
+    var skipPillFadeDelay = MarkerSkipMode.buttonFadeDelay
     private var hasSkippedIntro = false
     private var skippedCreditsIds: Set<Int> = []  // Track skipped credits by ID (can have multiple)
     private var skippedCommercialIds: Set<Int> = []  // Track skipped commercials by ID
@@ -1940,7 +1948,9 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
                         if case .hls = self.activeRoute { playsOriginal = self.canPlayOriginalAfterTranscodeFailure }
                         // Recorded even when the HLS fallback rescues it.
                         let itemError = item.error ?? PlayerError.loadFailed(message)
-                        if !playsOriginal {
+                        // The file already answered 404: PMS starts its transcode anyway, then 404s the segments.
+                        let missingFile = self.directPlayProbeStatus == 404 ? self.hlsStartFailure() : nil
+                        if !playsOriginal, missingFile == nil {
                             self.diagnostics.recordPrimaryFailure(
                                 itemError,
                                 kind: self.classifyDirectPlayFailure(PlayerError.loadFailed(message)),
@@ -1982,8 +1992,10 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
                             }
                             break
                         }
-                        self.errorMessage = PlayerError.loadFailed(message).userFacingDescription
-                        self.updatePlaybackState(.failed(.loadFailed(message)))
+                        if let missingFile { self.diagnostics.capture(missingFile, event: "fallback_item_failed") }
+                        let failure = missingFile ?? .loadFailed(message)
+                        self.errorMessage = failure.userFacingDescription
+                        self.updatePlaybackState(.failed(failure))
                     case .unknown:
                         print("[Player] AVPlayerItem status: unknown")
                     @unknown default:
@@ -2454,7 +2466,7 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
     /// failed. Returns true when it took over, so the caller stops.
     ///
     /// At most once per session, and only while the enricher is the active asset.
-    private func retryWithoutEnrichment() -> Bool {
+    func retryWithoutEnrichment() -> Bool {
         guard let enricher = hlsManifestEnricher, !hasRetriedWithoutEnrichment else { return false }
         guard let url = streamURL else { return false }
         hasRetriedWithoutEnrichment = true
@@ -2463,8 +2475,11 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
             "hls_enricher_retry_plain",
             detail: enricher.lastFailure ?? "item failed with enriched asset active"
         )
+        // A new item starts at 0 and the playlist covers the whole title, so seek back.
+        let resumeTime = playheadForReload
         do {
-            try loadAVPlayer(url: url, headers: streamHeaders, allowEnrichment: false)
+            try loadAVPlayer(url: url, headers: streamHeaders, allowEnrichment: false, initialTime: resumeTime)
+            if resumeTime > 0 { player?.seek(to: CMTime(seconds: resumeTime, preferredTimescale: 600)) }
             player?.play()
             return true
         } catch {
@@ -5907,13 +5922,31 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
         skipCountdownSeconds = 0
     }
 
-    /// Cancel the auto-skip countdown (user pressed Menu during the countdown).
-    /// Leaves the manual pill up but declines auto-skip for the current marker.
     /// Menu on the floating pill: hide it until the next marker; the controls still offer it.
     func dismissSkipPill() {
         skipPillDismissed = true
     }
 
+    /// Fades a floating Skip after a while (#768). An auto-skip countdown and Up Next's pill stay.
+    /// Called whenever the chrome is re-evaluated, so a running timer is left alone.
+    func updateSkipPillFade() {
+        guard skipPillOwnsFocus, !upNextCollapsed, skipCountdownSeconds == 0,
+              !UIAccessibility.isVoiceOverRunning else {
+            skipPillFadeTask?.cancel()
+            skipPillFadeTask = nil
+            return
+        }
+        guard skipPillFadeTask == nil else { return }
+        skipPillFadeTask = Task { [weak self, skipPillFadeDelay] in
+            try? await Task.sleep(for: skipPillFadeDelay)
+            guard !Task.isCancelled, let self else { return }
+            self.skipPillFadeTask = nil
+            self.dismissSkipPill()
+        }
+    }
+
+    /// Cancel the auto-skip countdown (user pressed Menu during the countdown).
+    /// Leaves the manual pill up but declines auto-skip for the current marker.
     func cancelSkipCountdown() {
         guard skipCountdownTimer != nil || skipCountdownSeconds > 0 else { return }
 
