@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2025-2026 Bain Gurley
 
-// The title line under a tile (Settings → Titles Under Posters), shared by the poster,
+// The lines under a tile (Settings → Titles and Details Under Posters), shared by the poster,
 // watchlist and Continue Watching cells.
 
 import UIKit
@@ -9,6 +9,7 @@ import UIKit
 @MainActor
 final class PosterCaption {
     private let label = UILabel()
+    private let detailsLabel = UILabel()
     /// The tile's vertical centring; lifted by half the caption so the artwork keeps its row position.
     private let tileCenterY: NSLayoutConstraint
 
@@ -19,29 +20,40 @@ final class PosterCaption {
         self.tileCenterY = tileCenterY
         label.translatesAutoresizingMaskIntoConstraints = false
         label.font = .systemFont(ofSize: 24, weight: .medium)
-        label.lineBreakMode = .byTruncatingTail
-        // A cut-off title scrolls while its tile holds focus, as the Apple TV app's do.
-        label.enablesMarqueeWhenAncestorFocused = true
-        label.isHidden = true
-        contentView.addSubview(label)
+        detailsLabel.translatesAutoresizingMaskIntoConstraints = false
+        detailsLabel.font = .monospacedDigitSystemFont(ofSize: 20, weight: .regular)
+        for line in [label, detailsLabel] {
+            line.lineBreakMode = .byTruncatingTail
+            // A cut-off title scrolls while its tile holds focus, as the Apple TV app's do.
+            line.enablesMarqueeWhenAncestorFocused = true
+            line.isHidden = true
+            contentView.addSubview(line)
+        }
         setFocused(false)
         NSLayoutConstraint.activate([
             label.topAnchor.constraint(equalTo: host.bottomAnchor, constant: 4),
             label.leadingAnchor.constraint(equalTo: leading, constant: inset),
-            label.trailingAnchor.constraint(equalTo: trailing, constant: -inset)
+            label.trailingAnchor.constraint(equalTo: trailing, constant: -inset),
+            detailsLabel.topAnchor.constraint(equalTo: label.bottomAnchor),
+            detailsLabel.leadingAnchor.constraint(equalTo: label.leadingAnchor),
+            detailsLabel.trailingAnchor.constraint(equalTo: label.trailingAnchor)
         ])
     }
 
-    /// nil: the cell has no caption row. Any string, even empty, means the row is
-    /// `MediaRowMetrics.posterCaptionHeight` taller and the tile is lifted to make room.
-    func set(_ text: String?) {
+    /// nil: the cell has no caption row. Any string, even empty, means the row is `space`
+    /// (`MediaRowMetrics.posterCaptionSpace` unless given) taller and the tile is lifted to make room.
+    func set(_ text: String?, details: String? = nil, space: CGFloat? = nil) {
         label.text = text
         label.isHidden = (text ?? "").isEmpty
-        tileCenterY.constant = text == nil ? 0 : -MediaRowMetrics.posterCaptionHeight / 2
+        let shown = MediaRowMetrics.showsPosterDetails ? details : nil
+        detailsLabel.text = shown
+        detailsLabel.isHidden = label.isHidden || (shown ?? "").isEmpty
+        tileCenterY.constant = text == nil ? 0 : -(space ?? MediaRowMetrics.posterCaptionSpace) / 2
     }
 
     func setFocused(_ focused: Bool) {
         label.textColor = UIColor.white.withAlphaComponent(focused ? 1 : 0.6)
+        detailsLabel.textColor = UIColor.white.withAlphaComponent(focused ? 0.7 : 0.45)
     }
 
     /// A poster's caption: an episode names itself (the art is its show's), a season its show.

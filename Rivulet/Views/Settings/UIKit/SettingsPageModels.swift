@@ -513,6 +513,7 @@ enum SettingsContent {
                 get: { !SettingsStore.bool("skipPreviewCarousel", default: false) },
                 set: { SettingsStore.setBool("skipPreviewCarousel", !$0) })),
             toggle("posterTitles", "Titles Under Posters", key: MediaRowMetrics.posterTitlesKey, default: MediaRowMetrics.posterTitlesDefault),
+            toggle("posterDetails", "Details Under Posters", key: MediaRowMetrics.posterDetailsKey, default: MediaRowMetrics.posterDetailsDefault),
 
             // Titles drop whatever their caption already says ("Home Hero" under
             // HOME reads as "Home Home Hero"), the way Apple TV Settings puts a

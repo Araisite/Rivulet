@@ -114,8 +114,8 @@ final class WatchlistPosterCell: UICollectionViewCell {
         CATransaction.commit()
     }
 
-    /// The title line (`PosterCaption.set`); call after `configure`.
-    func setCaption(_ text: String?) { caption.set(text) }
+    /// The title and year, or no caption row when nil; call after `configure`.
+    func setCaption(for item: PlexWatchlistItem?) { caption.set(item?.title, details: item?.year.map(String.init)) }
 
     func configure(item: PlexWatchlistItem) {
         // `film` for movies, `tv` for shows.

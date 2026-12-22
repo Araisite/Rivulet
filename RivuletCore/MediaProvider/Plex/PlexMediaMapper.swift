@@ -293,6 +293,7 @@ enum PlexMediaMapper {
             parentArtwork: parentArtwork,
             grandparentArtwork: grandparentArtwork,
             versionCount: meta.Media.map { Set($0.map(\.id)).count },
+            file: VersionRanking.fileSummary(meta.Media),
             editionTitle: meta.editionTitle,
             genres: genres(meta),
             externalIDs: listExternalIDs(meta),

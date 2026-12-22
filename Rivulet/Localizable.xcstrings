@@ -8721,6 +8721,46 @@
         }
       }
     },
+    "Details Under Posters" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Details unter Postern"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Λεπτομέρειες κάτω από τις αφίσες"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Détails sous les affiches"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Сведения под постерами"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "海报下方显示详细信息"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "海報下方顯示詳細資訊"
+          }
+        }
+      }
+    },
     "Dual Layer" : {
       "localizations" : {
         "de" : {
@@ -9571,6 +9611,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "伺服器正在轉換"
+          }
+        }
+      }
+    },
+    "Shows the year, quality and file size under each title. Titles Under Posters must be on." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Zeigt Jahr, Qualität und Dateigröße unter jedem Titel. „Titel unter Postern“ muss aktiviert sein."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Εμφανίζει έτος, ποιότητα και μέγεθος αρχείου κάτω από κάθε τίτλο. Απαιτεί «Τίτλοι κάτω από τις αφίσες»."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Montre l’année, la qualité et la taille du fichier sous chaque titre. « Titres sous les affiches » doit être activé."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Показывает год, качество и размер файла. Нужны «Названия под постерами»."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "在每个标题下方显示年份、画质和文件大小。需开启“海报下方显示标题”。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "在每個標題下方顯示年份、畫質和檔案大小。需開啟「海報下方顯示標題」。"
           }
         }
       }

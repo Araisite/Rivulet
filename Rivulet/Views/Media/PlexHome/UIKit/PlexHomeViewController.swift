@@ -3553,7 +3553,7 @@ final class PlexHomeViewController: UIViewController {
                     Perf.interval(.cellPrepare, key: perfKey) {
                         cell.configure(item: item)
                     }
-                    cell.setCaption(captioned ? PosterCaption.text(for: item) : nil)
+                    cell.setCaption(for: captioned ? item : nil)
                 }
             }
             return cell
@@ -3564,7 +3564,7 @@ final class PlexHomeViewController: UIViewController {
                 Perf.interval(.cellPrepare, key: perfKey) {
                     cell.configure(item: item)
                 }
-                cell.setCaption(MediaRowMetrics.showsPosterTitles ? item.title : nil)
+                cell.setCaption(for: MediaRowMetrics.showsPosterTitles ? item : nil)
             }
             return cell
 
@@ -4006,8 +4006,8 @@ final class PlexHomeViewController: UIViewController {
             .debounce(for: .milliseconds(100), scheduler: DispatchQueue.main)
             .sink { [weak self] _ in
                 guard let self else { return }
-                if MediaRowMetrics.showsPosterTitles != self.lastShowsPosterTitles {
-                    self.lastShowsPosterTitles = MediaRowMetrics.showsPosterTitles
+                if MediaRowMetrics.posterCaptionSpace != self.lastPosterCaptionSpace {
+                    self.lastPosterCaptionSpace = MediaRowMetrics.posterCaptionSpace
                     self.reloadForPosterTitles()
                 }
                 self.backdropView.isHidden = !self.showHomeHero
@@ -4278,6 +4278,7 @@ final class PlexHomeViewController: UIViewController {
                 // A poster changed on the server keeps the same items.
                 hasher.combine(item.artwork)
                 hasher.combine(item.grandparentArtwork)
+                hasher.combine(item.file)
             }
         }
         return hasher.finalize()
@@ -4328,9 +4329,9 @@ final class PlexHomeViewController: UIViewController {
         }
     }
 
-    private var lastShowsPosterTitles = MediaRowMetrics.showsPosterTitles
+    private var lastPosterCaptionSpace = MediaRowMetrics.posterCaptionSpace
 
-    /// Row heights and tile captions both read the setting, so re-run the layout and every cell.
+    /// Row heights and tile captions both read the settings, so re-run the layout and every cell.
     private func reloadForPosterTitles() {
         guard let dataSource else { return }
         collectionView.collectionViewLayout.invalidateLayout()
@@ -4344,7 +4345,9 @@ final class PlexHomeViewController: UIViewController {
     private static func shelfCaptionHeight(_ section: HomeSectionData) -> CGFloat {
         guard !section.isMusic else { return 0 }
         switch section.kind {
-        case .continueWatching, .recentlyAdded, .recommendations, .discoverList, .watchlist:
+        case .continueWatching:
+            return MediaRowMetrics.posterTitleSpace
+        case .recentlyAdded, .recommendations, .discoverList, .watchlist:
             return MediaRowMetrics.posterCaptionSpace
         case .searchGrid:
             return section.isEpisodeRow ? 0 : MediaRowMetrics.posterCaptionSpace
@@ -4439,7 +4442,7 @@ final class PlexHomeViewController: UIViewController {
                     cell.setSourceBadge(Self.sourceBadge(for: item.ref,
                                                          labelsServers: ServerDataStore.shared.labelsServers))
                 }
-                cell.setCaption(Self.shelfCaptionHeight(section) > 0 ? PosterCaption.text(for: item) : nil)
+                cell.setCaption(for: Self.shelfCaptionHeight(section) > 0 ? item : nil)
             }
             return cell
         case .watchlist:
@@ -4447,7 +4450,7 @@ final class PlexHomeViewController: UIViewController {
             Perf.interval(.cellPrepare, key: perfKey) {
                 cell.configure(item: section.watchlistItems[indexPath.item])
             }
-            cell.setCaption(Self.shelfCaptionHeight(section) > 0 ? section.watchlistItems[indexPath.item].title : nil)
+            cell.setCaption(for: Self.shelfCaptionHeight(section) > 0 ? section.watchlistItems[indexPath.item] : nil)
             return cell
         case .searchPeople:
             let cell = innerCV.dequeueReusableCell(withReuseIdentifier: CastCollectionCell.reuseID, for: indexPath) as! CastCollectionCell
@@ -6680,6 +6683,7 @@ final class PlexHomeViewController: UIViewController {
                     parentArtwork: base.parentArtwork,
                     grandparentArtwork: base.grandparentArtwork,
                     versionCount: base.versionCount,
+                    file: base.file,
                     editionTitle: base.editionTitle
                 )
             } else {

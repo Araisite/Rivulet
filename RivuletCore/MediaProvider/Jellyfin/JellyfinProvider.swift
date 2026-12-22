@@ -49,6 +49,9 @@ final class JellyfinProvider: MediaProvider, @unchecked Sendable {
     static let listFields = URLQueryItem(
         name: "fields", value: "Overview,RecursiveItemCount,SortName,ParentId,MediaSourceCount,Genres,ProviderIds"
     )
+    /// A movie library's grid also names each file's quality and size. Kept off every other list:
+    /// sources bring all their streams along.
+    static let movieListFields = URLQueryItem(name: "fields", value: (listFields.value ?? "") + ",MediaSources")
 
     func map(_ dtos: [JFItem]?) -> [MediaItem] {
         (dtos ?? []).map { JellyfinMediaMapper.item($0, providerID: id, baseURL: baseURL) }
@@ -80,7 +83,8 @@ final class JellyfinProvider: MediaProvider, @unchecked Sendable {
     }
 
     func items(in library: MediaLibrary, sort: SortOption, filter: LibraryFilter, page: Page) async throws -> PagedResult<MediaItem> {
-        try await listing(libraryQuery(library, sort: sort, filter: filter), page: page)
+        try await listing(libraryQuery(library, sort: sort, filter: filter), page: page,
+                          fields: library.kind == .movies ? Self.movieListFields : Self.listFields)
     }
 
     /// Genres by item id (`GenreIds`) and the years present (`Items/Filters`), grouped into decades.
@@ -148,12 +152,13 @@ final class JellyfinProvider: MediaProvider, @unchecked Sendable {
         }
     }
 
-    private func listing(_ query: [URLQueryItem], page: Page, path: String = "Items") async throws -> PagedResult<MediaItem> {
+    private func listing(_ query: [URLQueryItem], page: Page, path: String = "Items",
+                         fields: URLQueryItem = listFields) async throws -> PagedResult<MediaItem> {
         let result: JFQueryResult = try await client.get(path, query + [
             URLQueryItem(name: "startIndex", value: "\(page.offset)"),
             URLQueryItem(name: "limit", value: "\(page.limit)"),
             URLQueryItem(name: "enableTotalRecordCount", value: "true"),
-            Self.listFields
+            fields
         ])
         let items = map(result.items)
         let total = result.totalRecordCount ?? items.count

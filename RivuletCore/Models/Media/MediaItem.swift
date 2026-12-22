@@ -51,6 +51,8 @@ nonisolated struct MediaItem: Identifiable, Hashable, Sendable, Codable {
 
     /// Distinct files behind a movie or episode; nil when the list didn't say.
     let versionCount: Int?
+    /// The file that plays by default; nil when the list didn't describe it.
+    let file: MediaFileSummary?
     /// Plex edition name ("Director's Cut"); each edition is its own item.
     let editionTitle: String?
     /// Keys naming the same title on any server (`ContinueWatchingMerge`); set
@@ -85,6 +87,7 @@ nonisolated struct MediaItem: Identifiable, Hashable, Sendable, Codable {
         parentArtwork: MediaArtwork?,
         grandparentArtwork: MediaArtwork?,
         versionCount: Int? = nil,
+        file: MediaFileSummary? = nil,
         editionTitle: String? = nil,
         identity: [String]? = nil,
         genres: [String]? = nil,
@@ -112,6 +115,7 @@ nonisolated struct MediaItem: Identifiable, Hashable, Sendable, Codable {
         self.parentArtwork = parentArtwork
         self.grandparentArtwork = grandparentArtwork
         self.versionCount = versionCount
+        self.file = file
         self.editionTitle = editionTitle
         self.identity = identity
         self.genres = genres
@@ -205,6 +209,7 @@ extension MediaItem {
             parentArtwork: parentArtwork,
             grandparentArtwork: grandparentArtwork,
             versionCount: versionCount,
+            file: file,
             editionTitle: editionTitle,
             genres: genres,
             externalIDs: externalIDs,

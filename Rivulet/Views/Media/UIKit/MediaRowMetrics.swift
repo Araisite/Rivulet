@@ -174,12 +174,22 @@ enum MediaRowMetrics {
     static let posterCaptionHeight: CGFloat = 36
     /// Settings → Appearance → Titles Under Posters: every poster row and grid.
     static let posterTitlesKey = "showPosterTitles"
-    static let posterTitlesDefault = false
+    static let posterTitlesDefault = true
     static var showsPosterTitles: Bool {
         (UserDefaults.standard.object(forKey: posterTitlesKey) as? Bool) ?? posterTitlesDefault
     }
-    /// Extra row height for the title line, 0 while the setting is off.
-    static var posterCaptionSpace: CGFloat { showsPosterTitles ? posterCaptionHeight : 0 }
+    /// Room for the details line under the title (`MediaItem.tileDetails`).
+    static let posterDetailsHeight: CGFloat = 26
+    /// Settings → Appearance → Details Under Posters. Drawn only with the title above it.
+    static let posterDetailsKey = "showPosterDetails"
+    static let posterDetailsDefault = true
+    static var showsPosterDetails: Bool {
+        showsPosterTitles && ((UserDefaults.standard.object(forKey: posterDetailsKey) as? Bool) ?? posterDetailsDefault)
+    }
+    /// Extra row height for the title line alone (Continue Watching), 0 while titles are off.
+    static var posterTitleSpace: CGFloat { showsPosterTitles ? posterCaptionHeight : 0 }
+    /// Extra row height for a poster's lines, 0 while titles are off.
+    static var posterCaptionSpace: CGFloat { posterTitleSpace + (showsPosterDetails ? posterDetailsHeight : 0) }
 
     /// Library poster grid: artwork top to the next row's artwork top (Apple's 55 between 390-tall tiles).
     static var posterGridPitch: CGFloat { poster.art.height + 55 }

@@ -277,10 +277,14 @@ struct MacPosterCard: View {
                     .font(.footnote.weight(.semibold))
                     .lineLimit(1)
                 if let caption = item.kind == .episode ? item.episodeCode : item.subtitle {
-                    Text(caption)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                    // The file's quality and size where the tile is wide enough for them.
+                    ViewThatFits(in: .horizontal) {
+                        if item.kind == .movie, let details = item.tileDetails { Text(details) }
+                        Text(caption)
+                    }
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
                 }
             }
         }

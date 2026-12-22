@@ -145,9 +145,24 @@ enum EmbyMediaMapper {
             parentArtwork: parentArtwork,
             grandparentArtwork: grandparentArtwork,
             versionCount: dto.mediaSources.flatMap { $0.count > 1 ? $0.count : nil },
+            file: fileSummary(dto.mediaSources),
             genres: (dto.genres ?? []).isEmpty ? nil : dto.genres,
             externalIDs: externalIDs(dto).nilIfEmpty
         )
+    }
+
+    /// The version that plays by default. A list carries sources only when it asked for `MediaSources`.
+    private static func fileSummary(_ sources: [EmbyMediaSource]?) -> MediaFileSummary? {
+        guard let sources else { return nil }
+        let keys = sources.map { source in
+            let video = (source.mediaStreams ?? []).first { $0.type == "Video" }
+            return VersionRanking.Key(
+                is3D: source.video3DFormat != nil || VersionRanking.is3D(name: source.name),
+                tier: VersionRanking.tier(label: nil, height: video?.height),
+                range: video.flatMap { videoTrack($0) }.map { VersionRanking.rangeRank($0.videoRange) } ?? 0,
+                bitrate: source.bitrate ?? 0)
+        }
+        return VersionRanking.fileSummary(keys: keys, sizes: sources.map(\.size))
     }
 
     /// A season's `RecursiveItemCount` is its episodes, so total minus unplayed is exact.
