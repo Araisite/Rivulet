@@ -221,7 +221,7 @@ struct MacDetailInformation: View {
             (String(localized: "Rated"), detail?.contentRating ?? item.contentRating),
             (String(localized: "Released"), item.releaseDate.flatMap(Self.formattedDate)),
             (String(localized: "Runtime"), item.runtimeText),
-            (String(localized: "Size"), detail?.primarySource?.fileText),
+            (String(localized: "File"), detail?.primarySource?.fileText),
             (String(localized: "Aspect Ratio"), source?.aspectRatioLabel),
             (String(localized: "Audio"), AudioLanguageSummary.text(source?.audioTracks ?? [], name: { LanguageLabel.display($0) })),
             (String(localized: "Subtitles"), languages(source?.subtitleTracks.map(\.language) ?? []))

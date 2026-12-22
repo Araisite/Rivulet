@@ -206,6 +206,31 @@ final class MediaSourceQualityBadgesTests: XCTestCase {
         XCTAssertEqual(file(size: nil, bitrate: 25_000_000), "25 Mb/s")
     }
 
+    func test_fileText_leadsWithFormatAndCodec() {
+        let video = VideoTrack(id: "v1", codec: "hevc", profile: nil, level: nil, width: 3840, height: 2160, frameRate: 24,
+                               bitrate: nil, videoRange: .sdr, isDefault: true, scanType: "progressive", hasHDR10Plus: false)
+        let source = MediaSource(id: "1", container: "mkv", duration: 7200, bitrate: 25_000_000, fileSize: nil,
+                                 fileName: "/films/Heat (1995)/Heat.1995.2160p.BluRay.REMUX.x265.mkv", videoResolution: "4k",
+                                 videoTracks: [video], audioTracks: [], subtitleTracks: [],
+                                 streamKind: .directPlay, streamURL: nil)
+        XCTAssertEqual(source.fileText, "Remux · H.265 · 25 Mb/s")
+    }
+
+    func test_releaseFormat_readsTheFileNameOnly() {
+        let names = [
+            "Heat.1995.MULTi.1080p.WEB-DL.H264.mkv": "WEB-DL", "Heat 1995 1080p WEBDL x264.mkv": "WEB-DL",
+            "Heat.1995.1080p.WEBRip.x265.mkv": "WEBRip", "Heat.1995.1080p.BluRay.x264.mkv": "Blu-ray",
+            "Heat [Bluray-1080p].mkv": "Blu-ray", "Heat.BDRemux.mkv": "Remux", "Heat.1080p.HDLight.mkv": "HDLight",
+            "Heat.2160p.4KLight.mkv": "4KLight", "Heat.BRRip.avi": "BDRip", "Heat.DVDRip.avi": "DVDRip",
+            "Heat.1080p.NF.WEB.H264.mkv": "WEB", "Heat.720p.HDTV.mkv": "HDTV"
+        ]
+        for (name, format) in names { XCTAssertEqual(ReleaseFormat.name(in: name), format, name) }
+        for name in ["Charlotte's Web (2006) 1080p.mkv", "Camille.mkv", "/Remux/Heat.mkv", "D:\\WEB-DL\\Heat.mkv", ""] {
+            XCTAssertNil(ReleaseFormat.name(in: name), name)
+        }
+        XCTAssertNil(ReleaseFormat.name(in: nil))
+    }
+
     func test_fileText_withoutABitrate_andWithNothingKnown() {
         // 9 GB over two hours is 10 Mb/s.
         XCTAssertEqual(file(size: 9_000_000_000, bitrate: nil), "\(PlayerInfoFormat.fileSize(9_000_000_000)) · 10 Mb/s")

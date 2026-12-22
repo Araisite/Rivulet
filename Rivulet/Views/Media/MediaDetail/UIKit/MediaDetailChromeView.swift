@@ -25,8 +25,8 @@ final class MediaDetailChromeView: UIView {
     /// Apple's description cap: wider on an episode.
     private static let descriptionMaxWidth: CGFloat = 677
     private static let episodeDescriptionMaxWidth: CGFloat = 860
-    /// Room for every badge plus the file's size and bitrate; the other rows keep their own caps.
-    private static let metadataMaxWidth: CGFloat = 1200
+    /// Room for every badge plus the file's format, codec, size and bitrate; the other rows keep their own caps.
+    private static let metadataMaxWidth: CGFloat = 1400
     private static let captionFont = UIFont.systemFont(ofSize: 25, weight: .medium)
     private static let descriptionFont = UIFont.systemFont(ofSize: 23, weight: .medium)
     private static let rolesLabelAlpha: CGFloat = 0.6

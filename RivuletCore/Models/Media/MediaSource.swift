@@ -19,6 +19,7 @@ struct MediaSource: Hashable, Sendable, Identifiable {
     let bitrate: Int?              // bits/second
     let fileSize: Int64?           // bytes; nil for transcoded streams
     let fileName: String?          // Plex: file path. Jellyfin: the source's Name
+    var filePath: String? = nil    // where the server names it apart from `fileName` (Jellyfin)
     var versionName: String? = nil // the provider's name for this version (Jellyfin "Directors Cut"); nil on Plex
     let videoResolution: String?   // provider-computed label: "4k", "1080", "720", "480", "sd"
     var is3D = false               // the server marks the file 3D (Jellyfin/Emby Video3DFormat)
@@ -72,7 +73,7 @@ extension MediaSource {
         return badges
     }
 
-    /// "4.31 GB · 3.3 Mb/s", the file's size and average bitrate; nil when the server sent neither.
+    /// "WEB-DL · H.265 · 4.31 GB · 3.3 Mb/s": release format, codec, size and average bitrate, as far as known.
     /// Size over duration first: a server's own bitrate can disagree with the size beside it
     /// (Plex named 5.4 for a 4.32 GB, 2 h 54 min file).
     var fileText: String? {
@@ -83,7 +84,9 @@ extension MediaSource {
             let megabits = max(0.1, bits / 1_000_000)
             return megabits.formatted(.number.precision(.fractionLength(0...1))) + " Mb/s"
         }
-        let parts = [size, rate].compactMap { $0 }
+        let format = ReleaseFormat.name(in: filePath) ?? ReleaseFormat.name(in: fileName)
+        let codec = videoTracks.first.flatMap { VersionPicker.codecName($0.codec) }
+        let parts = [format, codec == "HEVC" ? "H.265" : codec, size, rate].compactMap { $0 }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 

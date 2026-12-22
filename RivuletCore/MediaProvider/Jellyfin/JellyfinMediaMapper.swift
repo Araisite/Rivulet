@@ -330,6 +330,7 @@ enum JellyfinMediaMapper {
             bitrate: src.bitrate,
             fileSize: src.size,
             fileName: src.name,
+            filePath: src.path,
             versionName: src.name,
             videoResolution: nil,
             is3D: src.video3DFormat != nil,
