@@ -199,6 +199,9 @@ struct MacMusicTrackRow: View {
                 }
             }
             Spacer(minLength: 8)
+            if let codec = track.quality.codecName {
+                Text(codec).font(.caption).foregroundStyle(.tertiary).lineLimit(1).fixedSize()
+            }
             Button {
                 MusicQueue.shared.toggleFavorite(track)
             } label: {

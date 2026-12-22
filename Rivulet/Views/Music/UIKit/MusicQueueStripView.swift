@@ -261,6 +261,7 @@ final class MusicNowPlayingCaptionView: UIView {
     private let bars = MusicPlaybackBarsView(peak: 18, standsOnBaseline: true)
     private let title = MusicChrome.label(size: 29, weight: .medium)
     private let artist = MusicChrome.label(size: 29, weight: .medium, color: UIColor(white: 1, alpha: 0.5))
+    private let quality = MusicChrome.label(size: 22, weight: .medium, color: UIColor(white: 1, alpha: 0.5))
     /// Clips the title, with the second copy a scrolling title needs.
     private let titleBox = UIView()
     private let echo = MusicChrome.label(size: 29, weight: .medium)
@@ -282,11 +283,12 @@ final class MusicNowPlayingCaptionView: UIView {
         isUserInteractionEnabled = false
         title.textColor = UIColor(white: 1, alpha: 0.85)
         artist.textAlignment = .center
+        quality.textAlignment = .center
         titleBox.clipsToBounds = true
         [title, echo].forEach(titleBox.addSubview)
         feather.gradientLayer.colors = [UIColor.clear, .white, .white, .clear].map(\.cgColor)
         (feather.gradientLayer.startPoint, feather.gradientLayer.endPoint) = (CGPoint(x: 0, y: 0.5), CGPoint(x: 1, y: 0.5))
-        [bars, titleBox, artist].forEach(addSubview)
+        [bars, titleBox, artist, quality].forEach(addSubview)
         // Core Animation drops the scroll when the app leaves the foreground.
         NotificationCenter.default.addObserver(self, selector: #selector(setNeedsLayout),
                                                name: UIApplication.didBecomeActiveNotification, object: nil)
@@ -295,9 +297,11 @@ final class MusicNowPlayingCaptionView: UIView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
-    func configure(title: String, artist: String?, showsBars: Bool, isPlaying: Bool) {
+    /// `quality` hangs below `height`, so only Now Playing's own caption has it: a queue card has no room.
+    func configure(title: String, artist: String?, quality: String? = nil, showsBars: Bool, isPlaying: Bool) {
         self.title.text = title
         self.artist.text = artist
+        self.quality.text = quality
         bars.isHidden = !showsBars
         bars.isPlaying = showsBars && isPlaying
         setNeedsLayout()
@@ -318,6 +322,7 @@ final class MusicNowPlayingCaptionView: UIView {
         bars.frame = CGRect(x: left - Self.barsGap - barsSize.width, y: 44 - barsSize.height,
                             width: barsSize.width, height: barsSize.height)
         artist.frame = CGRect(x: 0, y: 82 - artist.font.ascender, width: bounds.width, height: lineHeight)
+        quality.frame = CGRect(x: 0, y: 113 - quality.font.ascender, width: bounds.width, height: ceil(quality.font.lineHeight))
 
         let scrolls = marqueesTitle && natural > limit && window != nil && !UIAccessibility.isReduceMotionEnabled
         // The feathered edges lie inside the box, clear of the bars; a title at rest starts past them, whole.

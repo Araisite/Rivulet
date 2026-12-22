@@ -85,6 +85,9 @@ struct IOSNowPlayingSheet: View {
                 if let artist = track.artistName ?? track.albumTitle {
                     Text(artist).font(.title3).foregroundStyle(.white.opacity(0.72))
                 }
+                if let quality = now.quality {
+                    Text(quality).font(.caption).foregroundStyle(.white.opacity(0.55))
+                }
             }
             .lineLimit(1)
             .frame(maxWidth: .infinity, alignment: .leading)

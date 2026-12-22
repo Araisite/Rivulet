@@ -21,4 +21,6 @@ struct StreamInfo: Sendable {
     var headers: [String: String] = [:]
     /// A music track's loudness correction to -18 LUFS, in dB, when the server measured one.
     var normalizationGainDB: Double?
+    /// A music track's file quality. A list does not carry all of it.
+    var audioQuality: AudioQuality?
 }

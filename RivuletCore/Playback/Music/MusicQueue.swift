@@ -72,6 +72,12 @@ final class MusicQueue: ObservableObject {
     /// Nil while loading and when the track has none, so `!= nil` is "has lyrics".
     @Published private(set) var currentLyrics: [MusicLyricLine]?
 
+    /// The full file quality of songs resolved this session.
+    @Published private(set) var streamQualities: [MediaItemRef: AudioQuality] = [:]
+
+    /// The song's file quality: what its stream said, or what its list knew until then.
+    func quality(of track: MusicTrack) -> AudioQuality { streamQualities[track.ref] ?? track.quality }
+
     /// Favorites toggled this session, by track. Tracks are immutable values,
     /// so read a star through `isFavorite(_:)`, never `userState` directly.
     // ponytail: entries live until the account changes; drop one when a refetch
@@ -584,6 +590,7 @@ final class MusicQueue: ObservableObject {
                     provider = found
                     stream = try await found.resolveStream(for: track.ref)
                 }
+                if let quality = stream.audioQuality { streamQualities[track.ref] = quality }
                 // Skipped on, or the queue ended, while this resolved: a newer call owns the player.
                 guard currentTrack?.ref == track.ref else { return }
                 guard let url = stream.source.streamURL else {
@@ -779,6 +786,7 @@ final class MusicQueue: ObservableObject {
             stream = local
         } else if let provider, let resolved = try? await provider.resolveStream(for: next.ref) {
             stream = resolved
+            if let quality = resolved.audioQuality { streamQualities[next.ref] = quality }
         } else {
             if !Task.isCancelled { unpreparable = next.ref }
             return

@@ -28,6 +28,7 @@ private final class GaplessServer: @unchecked Sendable {
     private var ids: [String] = []
     var resolveDelay: Duration = .zero
     var gainDB: Double?
+    var audioQuality: AudioQuality?
 
     var resolved: [String] { lock.lock(); defer { lock.unlock() }; return ids }
 
@@ -41,6 +42,7 @@ private final class GaplessServer: @unchecked Sendable {
                                     streamKind: .directPlay, streamURL: URL(string: "https://music.test/\(ref.itemID)")),
                 playSessionID: nil, trackInfoAvailable: false)
             stream.normalizationGainDB = gainDB
+            stream.audioQuality = audioQuality
             return stream
         }
         stub.reporterHandler = { [log] ref in LoggingReporter(id: ref.itemID, log: log) }
@@ -180,6 +182,20 @@ final class MusicGaplessTests: XCTestCase {
         XCTAssertTrue(MusicGapless.canJoinQueue(track("a")))
         XCTAssertFalse(MusicGapless.canJoinQueue(track("a", codec: "opus")))
         XCTAssertFalse(MusicGapless.canJoinQueue(track("a", codec: "dts-hd")))
+    }
+
+    // MARK: - File quality
+
+    func test_a_songs_full_quality_arrives_with_its_stream_and_the_next_ones_before_it_starts() async {
+        provider.audioQuality = AudioQuality(codec: "flac", bitrate: 2841, sampleRate: 96_000, bitDepth: 24)
+        let first = track("1", codec: "flac"), second = track("2", codec: "flac"), third = track("3", codec: "flac")
+        XCTAssertEqual(queue.quality(of: first).text, "FLAC", "until then, what the list knew")
+        await play([first, second, third])
+        XCTAssertEqual(queue.quality(of: first).text, "FLAC · 24-bit/96 kHz · 2841 kbps")
+
+        await enterLeadWindow()
+        XCTAssertEqual(queue.quality(of: second).text, "FLAC · 24-bit/96 kHz · 2841 kbps")
+        XCTAssertEqual(queue.quality(of: third).text, "FLAC")
     }
 
     // MARK: - Prepare timing

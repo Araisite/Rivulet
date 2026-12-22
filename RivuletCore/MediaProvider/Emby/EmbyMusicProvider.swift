@@ -306,7 +306,11 @@ final class EmbyMusicProvider: MusicProvider, @unchecked Sendable {
             bitrate: source.bitrate, fileSize: source.size, fileName: source.name, videoResolution: nil,
             videoTracks: [], audioTracks: [], subtitleTracks: [], streamKind: kind, streamURL: url
         )
-        return StreamInfo(source: media, playSessionID: playSession, trackInfoAvailable: true)
+        return StreamInfo(source: media, playSessionID: playSession, trackInfoAvailable: true,
+                          audioQuality: source.mediaStreams?.first { $0.type == "Audio" }.map {
+                              AudioQuality(codec: $0.codec, bitrate: $0.bitRate.map { $0 / 1000 },
+                                           sampleRate: $0.sampleRate, bitDepth: $0.bitDepth)
+                          })
     }
 
     /// The same `Sessions/Playing` reports the video player sends, and the same transcode map

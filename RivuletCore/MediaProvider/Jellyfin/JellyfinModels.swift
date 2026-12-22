@@ -256,6 +256,7 @@ nonisolated struct JFMediaStream: Decodable, Sendable {
     let channels: Int?
     let channelLayout: String?
     let sampleRate: Int?
+    let bitDepth: Int?
     let realFrameRate: Double?
     let averageFrameRate: Double?
     let aspectRatio: String?        // display aspect: "16:9", "2.40:1", or ffprobe's own ("80:29")

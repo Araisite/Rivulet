@@ -35,6 +35,8 @@ final class IOSMusicNowState: ObservableObject {
     @Published private(set) var state: MusicPlaybackState = .idle
     @Published private(set) var hasLyrics = false
     @Published private(set) var overrides: [MediaItemRef: Bool] = [:]
+    /// The playing song's file quality.
+    @Published private(set) var quality: String?
     private var bag = Set<AnyCancellable>()
 
     var isPlaying: Bool { state == .playing }
@@ -44,6 +46,9 @@ final class IOSMusicNowState: ObservableObject {
         queue.$currentTrack.removeDuplicates { $0?.ref == $1?.ref }.sink { [weak self] in self?.track = $0 }.store(in: &bag)
         queue.$playbackState.removeDuplicates().sink { [weak self] in self?.state = $0 }.store(in: &bag)
         queue.$currentLyrics.map { $0?.isEmpty == false }.removeDuplicates().assign(to: &$hasLyrics)
+        queue.$currentTrack.combineLatest(queue.$streamQualities)
+            .map { track, known in track.flatMap { (known[$0.ref] ?? $0.quality).text } }
+            .removeDuplicates().assign(to: &$quality)
         queue.$favoriteOverrides.sink { [weak self] in self?.overrides = $0 }.store(in: &bag)
     }
 }
@@ -387,6 +392,9 @@ struct IOSMusicTrackRow: View {
                         }
                     }
                     Spacer(minLength: 4)
+                    if let codec = track.quality.codecName {
+                        Text(codec).font(.caption2.weight(.medium)).foregroundStyle(.tertiary).lineLimit(1).fixedSize()
+                    }
                     downloadMark
                 }
                 .frame(minHeight: 44)

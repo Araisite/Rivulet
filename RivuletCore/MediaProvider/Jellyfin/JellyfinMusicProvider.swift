@@ -365,7 +365,11 @@ final class JellyfinMusicProvider: MusicProvider, @unchecked Sendable {
             token: client.token ?? "", transcodeURL: transcodeURL
         )
         return StreamInfo(source: media, playSessionID: response.playSessionId, trackInfoAvailable: true,
-                          normalizationGainDB: await item?.normalizationGain)
+                          normalizationGainDB: await item?.normalizationGain,
+                          audioQuality: source.mediaStreams?.first { $0.type == "Audio" }.map {
+                              AudioQuality(codec: $0.codec, bitrate: $0.bitRate.map { $0 / 1000 },
+                                           sampleRate: $0.sampleRate, bitDepth: $0.bitDepth)
+                          })
     }
 
     /// The same /Sessions/Playing reports the video player sends: the server

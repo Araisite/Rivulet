@@ -369,6 +369,7 @@ final class MusicNowPlayingViewController: UIViewController, UIGestureRecognizer
             .receive(on: main).sink { [weak self] in self?.refreshToggles() }.store(in: &observers)
         Publishers.Merge(queue.$queue.map { _ in () }, queue.$history.map { _ in () })
             .receive(on: main).sink { [weak self] in self?.reloadStrip() }.store(in: &observers)
+        queue.$streamQualities.receive(on: main).sink { [weak self] _ in self?.refreshCaption() }.store(in: &observers)
         queue.$currentLyrics.receive(on: main).sink { [weak self] _ in self?.lyricsChanged() }.store(in: &observers)
     }
 
@@ -493,7 +494,7 @@ final class MusicNowPlayingViewController: UIViewController, UIGestureRecognizer
         let track = queue.currentTrack
         let artist = controlsHidden ? [track?.artistName, track?.albumTitle].compactMap { $0 }.joined(separator: " - ")
             : track?.artistName
-        caption.configure(title: track?.title ?? "", artist: artist, showsBars: true,
+        caption.configure(title: track?.title ?? "", artist: artist, quality: track.flatMap { queue.quality(of: $0).text }, showsBars: true,
                           isPlaying: queue.playbackState == .playing)
     }
 
@@ -602,9 +603,7 @@ final class MusicNowPlayingViewController: UIViewController, UIGestureRecognizer
             guard let self, !Task.isCancelled, presentedViewController == nil, view.window != nil else { return }
             let format = [
                 year.map(String.init),
-                track.audioCodec?.uppercased(),
-                track.sampleRate.map { String(format: "%g kHz", Double($0) / 1000) },
-                track.bitrate.map { "\($0) kbps" },
+                queue.quality(of: track).text,
             ].compactMap { $0 }.joined(separator: " · ")
             let header = TileMenuHeader(
                 title: track.title,

@@ -31,6 +31,7 @@ final class MusicTrackRowCell: UICollectionViewCell {
         systemName: "star.fill", withConfiguration: UIImage.SymbolConfiguration(pointSize: 13, weight: .bold)))
     private let title = MusicChrome.label(size: 31, weight: .medium)
     private let artist = MusicChrome.label(size: 29, weight: .regular)
+    private let codec = MusicChrome.label(size: 21, weight: .medium)
     private let duration = MusicChrome.label(size: 29, weight: .regular)
 
     private var style: Style = .numbered
@@ -53,7 +54,7 @@ final class MusicTrackRowCell: UICollectionViewCell {
         star.tintColor = MusicMetrics.tertiary
         star.contentMode = .center
         duration.textAlignment = .right
-        [platter, thumb, number, star, title, artist, duration, bars].forEach(contentView.addSubview)
+        [platter, thumb, number, star, title, artist, codec, duration, bars].forEach(contentView.addSubview)
     }
 
     @available(*, unavailable)
@@ -69,6 +70,7 @@ final class MusicTrackRowCell: UICollectionViewCell {
         self.artist.text = artist
         self.artist.isHidden = artist == nil
         duration.text = track.duration > 0 ? MusicChrome.clock(track.duration) : nil
+        codec.text = track.quality.codecName
         self.number.text = number.map(String.init)
         self.number.isHidden = style == .thumbnail || isCurrent
         star.isHidden = !isFavorite
@@ -135,7 +137,12 @@ final class MusicTrackRowCell: UICollectionViewCell {
         duration.frame = CGRect(x: durationRight - duration.bounds.width, y: 0,
                                 width: duration.bounds.width, height: bounds.height)
 
-        let textWidth = duration.frame.minX - 24 - textX
+        // One column for the codec, clear of the widest "12:34"; an hour-long song pushes it left.
+        codec.sizeToFit()
+        let codecRight = durationRight - max(duration.bounds.width, 80) - 24
+        codec.frame = CGRect(x: codecRight - codec.bounds.width, y: 0, width: codec.bounds.width, height: bounds.height)
+
+        let textWidth = (codec.text == nil ? duration : codec).frame.minX - 24 - textX
         let titleHeight = ceil(title.font.lineHeight)
         if artist.isHidden {
             title.frame = CGRect(x: textX, y: (bounds.height - titleHeight) / 2, width: textWidth, height: titleHeight)
@@ -169,6 +176,7 @@ final class MusicTrackRowCell: UICollectionViewCell {
         title.textColor = UIColor(white: 1, alpha: showsFocus ? 1 : (numbered ? 0.57 : 0.64))
         artist.textColor = UIColor(white: 1, alpha: showsFocus ? 1 : 0.38)
         duration.textColor = UIColor(white: 1, alpha: showsFocus ? 1 : (numbered ? 0.35 : 0.38))
+        codec.textColor = UIColor(white: 1, alpha: showsFocus ? 0.8 : 0.35)
         number.textColor = UIColor(white: 1, alpha: showsFocus ? 1 : 0.55)
     }
 }

@@ -307,7 +307,11 @@ final class PlexMusicProvider: MusicProvider, @unchecked Sendable {
             }
             let audio = meta.Media?.first?.Part?.first?.Stream?.first { $0.streamType == 2 }
             return StreamInfo(source: source, playSessionID: nil, trackInfoAvailable: true,
-                              normalizationGainDB: audio?.gain?.value)
+                              normalizationGainDB: audio?.gain?.value,
+                              audioQuality: AudioQuality(
+                                codec: audio?.codec ?? meta.Media?.first?.audioCodec,
+                                bitrate: audio?.bitrate ?? meta.Media?.first?.bitrate,
+                                sampleRate: audio?.samplingRate, bitDepth: audio?.bitDepth))
         }
     }
 

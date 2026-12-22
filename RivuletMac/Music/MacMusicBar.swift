@@ -172,6 +172,9 @@ struct MacNowPlayingPage: View {
                         if let album = track.albumTitle {
                             Text(album).font(.callout).foregroundStyle(.tertiary).lineLimit(1)
                         }
+                        if let quality = queue.quality(of: track).text {
+                            Text(quality).font(.caption).foregroundStyle(.tertiary).lineLimit(1)
+                        }
                     }
                     MacMusicScrubber(queue: queue).frame(maxWidth: 520)
                     MacMusicTransport(queue: queue, large: true)
