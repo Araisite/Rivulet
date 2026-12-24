@@ -109,7 +109,7 @@ final class MediaRatingTests: XCTestCase {
 
     // MARK: Detail row
 
-    /// The chosen source, then Rotten Tomatoes, then the server's unnamed score.
+    /// The chosen source, else the title's first in display order.
     func test_detailRating_fallsBackToServerScore() {
         let key = MediaRating.detailSourceKey
         let saved = UserDefaults.standard.object(forKey: key)
@@ -123,6 +123,11 @@ final class MediaRatingTests: XCTestCase {
         XCTAssertEqual(MediaRating.detailRating(in: MediaRating.ordered([community, tomatoes]))?.source, .rottenTomatoes)
         // Jellyfin and Emby with no critic score: their community rating, as their own web apps show it.
         XCTAssertEqual(MediaRating.detailRating(in: MediaRating.ordered([community]))?.value, 7.8)
+        // Most Plex shows carry only a TMDB score, and many movies only IMDb.
+        let tmdb = MediaRating(8.2, source: .tmdb)
+        XCTAssertEqual(MediaRating.detailRating(in: MediaRating.ordered([tmdb]))?.source, .tmdb)
+        UserDefaults.standard.set(MediaRating.Source.rottenTomatoes.rawValue, forKey: key)
+        XCTAssertEqual(MediaRating.detailRating(in: MediaRating.ordered([tmdb, imdb]))?.source, .imdb)
         XCTAssertNil(MediaRating.detailRating(in: []))
     }
 }

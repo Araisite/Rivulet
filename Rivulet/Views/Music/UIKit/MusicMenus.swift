@@ -77,7 +77,7 @@ enum MusicMenus {
     static func album(_ album: MusicAlbum, showsArtist: Bool = true,
                       navigate: @escaping (MusicNavigationRequest) -> Void) -> [MusicMenuItem] {
         let tracks: TrackSource = { try await registry.provider(for: album.ref)?.tracks(for: album.ref) ?? [] }
-        var items = [MusicMenuItem(title: "Play", symbol: "play") { MusicActions.play(tracks) }]
+        var items = [MusicMenuItem(verbatim: MusicText.play, symbol: "play") { MusicActions.play(tracks) }]
         if showsArtist, let artistRef = album.artistRef {
             items.append(MusicMenuItem(title: "Go to Artist", symbol: "music.microphone") { navigate(.artist(artistRef)) })
         }
@@ -89,7 +89,7 @@ enum MusicMenus {
     static func playlist(_ playlist: MusicPlaylist) -> [MusicMenuItem] {
         let tracks: TrackSource = { try await MusicActions.playlistTracks(playlist) }
         return [
-            MusicMenuItem(title: "Play", symbol: "play") { MusicActions.play(tracks) },
+            MusicMenuItem(verbatim: MusicText.play, symbol: "play") { MusicActions.play(tracks) },
             MusicMenuItem(title: "Shuffle", symbol: "shuffle") {
                 MusicActions.play({ try await MusicActions.playlistTracks(playlist, from: MusicActions.shuffleOffset(count: playlist.trackCount)) },
                                   shuffled: true)
@@ -100,7 +100,7 @@ enum MusicMenus {
     static func artist(_ artist: MusicArtist) -> [MusicMenuItem] {
         let tracks: TrackSource = { try await registry.provider(for: artist.ref)?.allTracks(for: artist.ref) ?? [] }
         return [
-            MusicMenuItem(title: "Play", symbol: "play") { MusicActions.play(tracks) },
+            MusicMenuItem(verbatim: MusicText.play, symbol: "play") { MusicActions.play(tracks) },
             MusicMenuItem(title: "Shuffle", symbol: "shuffle") { MusicActions.play(tracks, shuffled: true) },
         ] + queueing(tracks)
     }

@@ -124,6 +124,8 @@ protocol MediaProvider: Sendable, Identifiable {
     /// The library's collections (Plex collections, Jellyfin box sets), in
     /// the server's order. Default: none.
     func collections(in library: MediaLibrary) async throws -> [MediaItem]
+    /// A collection's titles, in the collection's own order. Default: its children.
+    func members(of collection: MediaItemRef) async throws -> [MediaItem]
     /// Title counts per first letter of the sort title, "#" first then A to Z,
     /// for the library's A to Z bar. Default: none, which hides the bar.
     func letterCounts(in library: MediaLibrary) async throws -> [PlexFirstCharacter]
@@ -290,6 +292,7 @@ extension MediaProvider {
     func filmography(of person: MediaPerson) async throws -> [FilmographyEntry] { [] }
     func biography(of person: MediaPerson) async -> String? { nil }
     func collections(in library: MediaLibrary) async throws -> [MediaItem] { [] }
+    func members(of collection: MediaItemRef) async throws -> [MediaItem] { try await children(of: collection) }
     func sortOptions(for kind: MediaLibrary.LibraryKind) -> [LibrarySortOption] {
         LibrarySortOption.expressible(for: kind)
     }

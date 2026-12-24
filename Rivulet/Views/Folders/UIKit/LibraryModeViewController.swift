@@ -62,7 +62,6 @@ final class LibraryModeViewController: UIViewController {
         super.viewDidLoad()
         view.backgroundColor = .black
         let mode = LibrarySettingsManager.shared.viewMode(settingsKey, default: defaultMode)
-        if mode != .folders { gridPage().setGridShowsCollections(mode == .collections) }
         show(byFolder: mode == .folders)
     }
 
@@ -73,11 +72,8 @@ final class LibraryModeViewController: UIViewController {
         guard byFolder else { return gridPage() }
         if let folders { return folders }
         let page = FolderLibraryViewController(title: libraryTitle, viewMenu: { [weak self] in
-            guard let self else { return nil }
-            // Collections only once the grid has seen some.
-            let modes: [LibraryViewMode] = grid?.hasCollections == true
-                ? [.titles, .collections, .folders] : [.titles, .folders]
-            return LibraryViewMode.menu(modes, current: .folders) { [weak self] in self?.select($0) }
+            guard self != nil else { return nil }
+            return LibraryViewMode.menu([.titles, .folders], current: .folders) { [weak self] in self?.select($0) }
         }, source: folderSource)
         folders = page
         return page
@@ -98,7 +94,6 @@ final class LibraryModeViewController: UIViewController {
             guard let self else { return }
             // Titles picked over the folders means the titles, not the hero and rows above them.
             if mode != .folders, active === folders { gridPage().showPage(.browse) }
-            if mode != .folders { gridPage().setGridShowsCollections(mode == .collections) }
             guard (mode == .folders) != (active === folders) else { return }
             show(byFolder: mode == .folders)
             NotificationCenter.default.post(name: .tabContentReplaced, object: self)

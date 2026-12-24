@@ -845,12 +845,13 @@ struct UniversalPlayerView: View {
             Color.black
                 .ignoresSafeArea()
 
-            // Background art (passed from detail view - instant display)
+            // Background art, there at once when memory holds it; otherwise it fades in as it lands.
             if let artImage = viewModel.loadingArtImage {
                 Image(uiImage: artImage)
                     .resizable()
                     .aspectRatio(contentMode: .fill)
                     .ignoresSafeArea()
+                    .transition(.opacity)
             }
 
             // Gradient overlay for readability. The UIKit focus card owns
@@ -868,6 +869,7 @@ struct UniversalPlayerView: View {
             )
             .ignoresSafeArea()
         }
+        .animation(.easeOut(duration: 0.3), value: viewModel.loadingArtImage != nil)
     }
 
     // MARK: - Error View

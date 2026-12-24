@@ -3,8 +3,8 @@
 
 import SwiftUI
 
-/// One library: Recommended (its own rows), Browse (every title, with sort and filter) or
-/// Folders (as on disk). The page is remembered per library. Parity source: RivuletiOS/Plex/Library/IOSPlexLibraryView.swift.
+/// One library: Recommended (its own rows), Browse (every title, with sort and filter),
+/// Collections (while it has some) or Folders (as on disk). The page is remembered per library. Parity source: RivuletiOS/Plex/Library/IOSPlexLibraryView.swift.
 struct MacLibraryView: View {
     let library: MediaLibrary
     @EnvironmentObject private var browse: BrowseStore
@@ -12,14 +12,16 @@ struct MacLibraryView: View {
     /// Same key as the tvOS library hero setting.
     @AppStorage("showLibraryHero") private var showHero = true
     @State private var rows: [MediaHub] = []
+    @State private var collections: [MediaItem] = []
 
-    enum LibraryPage: String, CaseIterable {
-        case recommended, browse, folders
+    enum LibraryPage: String {
+        case recommended, browse, collections, folders
 
         var title: LocalizedStringKey {
             switch self {
             case .recommended: "Recommended"
             case .browse: "Browse"
+            case .collections: "Collections"
             case .folders: "Folders"
             }
         }
@@ -32,7 +34,8 @@ struct MacLibraryView: View {
     }
 
     private var pages: [LibraryPage] {
-        library.offersFolders(on: browse.provider(for: library.providerID)) ? LibraryPage.allCases : [.recommended, .browse]
+        [.recommended, .browse] + (collections.isEmpty ? [] : [.collections])
+            + (library.offersFolders(on: browse.provider(for: library.providerID)) ? [.folders] : [])
     }
 
     var body: some View {
@@ -41,10 +44,16 @@ struct MacLibraryView: View {
             case .recommended:
                 MacLibraryRecommendedView(library: library, rows: $rows, heroItems: showHero ? HomeHero.libraryItems(rows) : [])
             case .browse: MacLibraryBrowseView(library: library)
+            case .collections:
+                ScrollView { MacPosterGrid(items: collections, loadMore: nil).padding(.vertical, 20) }
             case .folders: MacFolderListView(library: library)
             }
         }
         .navigationTitle(browse.labels.title(library.title, providerID: library.providerID))
+        .task(id: browse.watchStateRevision) {
+            // A failed answer keeps the last one.
+            if let found = try? await browse.provider(for: library.providerID)?.collections(in: library) { collections = found }
+        }
         .toolbar {
             ToolbarItem(placement: .principal) {
                 Picker("Page", selection: $pageRaw) {
@@ -52,7 +61,7 @@ struct MacLibraryView: View {
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
-                .frame(width: pages.count > 2 ? 300 : 220)
+                .frame(width: CGFloat(pages.count) * 105)
             }
         }
     }

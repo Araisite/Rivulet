@@ -11,7 +11,8 @@ struct PreparedPlayback {
     let queue: PlayQueue<PlexMetadata>?
 }
 
-/// The routing every app's `play(item)` shares. A show or season plays the episode Play means;
+/// The routing every app's `play(item)` shares. A show or season plays the episode Play means,
+/// or its first one from the beginning;
 /// `sourceID` picks a version; `startOffset` overrides a title's resume point (a show or season ignores it).
 /// Plex, the selected server's or another's, keeps the Plex session; any other provider goes through
 /// `ProviderBackend`. A downloaded title plays its file.
@@ -26,7 +27,8 @@ enum PlaybackStart {
         var target = item
         var startOffset = startOffset
         if item.kind == .show || item.kind == .season {
-            target = await EpisodePicker.resolvePlayTarget(for: item, provider: provider) ?? item
+            target = await (fromBeginning ? EpisodePicker.firstEpisode(of: item, provider: provider)
+                : EpisodePicker.resolvePlayTarget(for: item, provider: provider)) ?? item
             startOffset = nil
         }
         let entries = queue.map { q in (queue: q, items: q.entries.map(\.item)) }

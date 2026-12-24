@@ -21,20 +21,47 @@ struct HeroBackdropRequest: Hashable {
     let logoURL: URL?
 }
 
-actor HeroBackdropResolver {
-    static let shared = HeroBackdropResolver()
+/// The art and poster of a player's loading screen. The player never waits for them: `deliver` hands
+/// over what memory holds at once, and the rest when it lands.
+@MainActor
+struct PlayerLoadingImages {
+    private let backdropURL: URL?
+    private let thumbnailURL: URL?
+    private let art: Task<UIImage?, Never>
+    private let thumb: Task<UIImage?, Never>
 
-    func playerLoadingImages(for request: HeroBackdropRequest) async -> (UIImage?, UIImage?) {
+    /// Starts the fetches, so a caller that still has a stream to prepare begins with these.
+    init(for request: HeroBackdropRequest) {
         let backdropURL = request.backdropURL ?? request.thumbnailURL
+        let thumbnailURL = request.thumbnailURL
+        self.backdropURL = backdropURL
+        self.thumbnailURL = thumbnailURL
+        art = Task {
+            guard let backdropURL else { return nil }
+            if let held = ImageCacheManager.shared.cachedImage(for: backdropURL, quality: .full) { return held }
+            // Away from home the original would share the link with Auto's speed measurement; a sized copy barely does.
+            let isHome = StreamingQuality.isHome(serverURL: backdropURL.absoluteString)
+            return await ImageCacheManager.shared.image(for: backdropURL, quality: isHome ? .full : .thumb)
+        }
+        thumb = Task {
+            guard let thumbnailURL else { return nil }
+            return await ImageCacheManager.shared.image(for: thumbnailURL)
+        }
+    }
 
-        async let backdropTask: UIImage? = backdropURL != nil
-            ? ImageCacheManager.shared.imageFullSize(for: backdropURL!)
-            : nil
-        async let thumbnailTask: UIImage? = request.thumbnailURL != nil
-            ? ImageCacheManager.shared.image(for: request.thumbnailURL!)
-            : nil
-
-        return await (backdropTask, thumbnailTask)
+    func deliver(to viewModel: UniversalPlayerViewModel) {
+        let cache = ImageCacheManager.shared
+        viewModel.setLoadingImages(
+            art: backdropURL.flatMap { cache.cachedImage(for: $0, quality: .full) ?? cache.cachedImage(for: $0) },
+            thumb: thumbnailURL.flatMap { cache.cachedImage(for: $0) })
+        Task { [weak viewModel, art] in
+            let image = await art.value
+            viewModel?.setLoadingImages(art: image)
+        }
+        Task { [weak viewModel, thumb] in
+            let image = await thumb.value
+            viewModel?.setLoadingImages(thumb: image)
+        }
     }
 }
 

@@ -35,6 +35,7 @@ class PlayerContainerViewController: UIViewController {
     private var noticeCard: PlayerNoticeCardView?
     /// The pause screen (10 s and 2 min paused). Written only by `applyPauseScreen`.
     private var pauseScreen: PauseScreenView?
+    private let bufferingIndicator = PlayerBufferingIndicator()
     /// Insights raised over the pause screen from its hint.
     private var pauseInsights: PauseInsightsView?
     private var cancellables = Set<AnyCancellable>()
@@ -319,6 +320,14 @@ class PlayerContainerViewController: UIViewController {
             pause.progress = { [weak vm] in (vm?.currentTime ?? 0, vm?.duration ?? 0) }
             view.insertSubview(pause, belowSubview: contentAnchor)
             pauseScreen = pause
+
+            // Over the picture, under the anchor so it never occludes a focus item.
+            view.insertSubview(bufferingIndicator, belowSubview: pause)
+            bufferingIndicator.translatesAutoresizingMaskIntoConstraints = false
+            NSLayoutConstraint.activate([
+                bufferingIndicator.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+                bufferingIndicator.centerYAnchor.constraint(equalTo: view.centerYAnchor),
+            ])
 
             rail = railView
             progressBar = bar
@@ -750,10 +759,25 @@ class PlayerContainerViewController: UIViewController {
             }
             .store(in: &cancellables)
 
+        vm.$playbackState.map { _ in () }
+            .merge(with: vm.$isScrubbing.map { _ in () }, vm.$postVideoState.map { _ in () },
+                   vm.$pausePresentation.map { _ in () })
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self, weak vm] in
+                self?.bufferingIndicator.setBuffering(vm?.showsBufferingIndicator == true)
+            }
+            .store(in: &cancellables)
+
         // Pill title + visibility + focus-ownership all react to the skip
         // button toggling and to the live countdown ticking.
         vm.$showSkipButton
             .combineLatest(vm.$skipCountdownSeconds, vm.$upNextCollapsed, vm.$skipPillDismissed)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.refreshSkipPill() }
+            .store(in: &cancellables)
+
+        vm.$isSkipCountdownHeld
+            .removeDuplicates()
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.refreshSkipPill() }
             .store(in: &cancellables)
@@ -783,6 +807,7 @@ class PlayerContainerViewController: UIViewController {
         // Now title both key off the countdown.
         vm.$countdownSeconds
             .combineLatest(vm.$isCountdownPaused, vm.$nextEpisode, vm.$nextEpisodeError)
+            .combineLatest(vm.$isRetryingNextEpisode)
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.refreshPostVideoContent() }
             .store(in: &cancellables)
@@ -1625,6 +1650,10 @@ class PlayerContainerViewController: UIViewController {
             guard let vm = self?.viewModel else { return }
             Task { await vm.playNextEpisode() }
         }
+        overlay.onRetry = { [weak self] in
+            guard let vm = self?.viewModel else { return }
+            Task { await vm.retryNextEpisodeLookup() }
+        }
         overlay.onDismiss = { [weak self] in
             guard let vm = self?.viewModel else { return }
             // Mid-countdown the button stops the countdown and leaves the page
@@ -1650,7 +1679,8 @@ class PlayerContainerViewController: UIViewController {
             serverURL: vm.serverURL,
             authToken: vm.authToken,
             thumbnailURL: vm.nextEpisode.flatMap(vm.providerThumbnailURL(for:)),
-            errorMessage: vm.nextEpisodeError
+            errorMessage: vm.nextEpisodeError,
+            isRetrying: vm.isRetryingNextEpisode
         )
         overlay.setCountdown(
             remaining: vm.countdownSeconds,
@@ -1917,6 +1947,11 @@ class PlayerContainerViewController: UIViewController {
         if seconds > 0 {
             if skipPill?.isFillRunning == false {
                 skipPill?.beginFill(duration: TimeInterval(seconds))
+            }
+            if viewModel?.isSkipCountdownHeld == true {
+                skipPill?.holdFill()
+            } else {
+                skipPill?.resumeFill(duration: TimeInterval(seconds))
             }
         } else {
             skipPill?.cancelFill()

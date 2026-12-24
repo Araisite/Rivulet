@@ -455,18 +455,24 @@ class PlexUserProfileManager: ObservableObject {
             if !success {
                 // It is the account (at sign-in no server is chosen yet): its
                 // token needs no entry, and the record keeps the launch rule on it.
-                selectedUser = accountUser
-                saveSelectedUser(accountUser)
                 _ = PlexAuthManager.shared.useAccountServerToken(for: accountUser)
+                selectWithoutEntry(accountUser)
             }
         } else if let firstUser = homeUsers.first, !firstUser.requiresPin {
             // Fallback to first non-protected user
             let success = await selectUser(firstUser, pin: nil)
             if !success {
-                selectedUser = firstUser
-                saveSelectedUser(firstUser)
+                selectWithoutEntry(firstUser)
             }
         }
+    }
+
+    /// Takes a profile that could not be entered, as at sign-in, before a server is chosen. The host is told:
+    /// per-profile settings must follow it, or this session's changes are saved under no profile and lost.
+    func selectWithoutEntry(_ user: PlexHomeUser) {
+        selectedUser = user
+        saveSelectedUser(user)
+        Self.onInitialProfileSelected?()
     }
 
     /// Save selected user to UserDefaults

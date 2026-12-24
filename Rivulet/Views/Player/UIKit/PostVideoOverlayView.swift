@@ -24,6 +24,8 @@ final class PostVideoOverlayView: UIView {
 
     /// Play Next / Play Now, and the Play-Pause press.
     var onPlayNext: (() -> Void)?
+    /// Try Again, when the next episode could not be looked up.
+    var onRetry: (() -> Void)?
     /// Dismiss button: stop the countdown, else close the card.
     var onDismiss: (() -> Void)?
     /// A focus move the user made with the remote. Cancels the countdown.
@@ -40,6 +42,9 @@ final class PostVideoOverlayView: UIView {
     private let dismissButton = PostVideoButtonView(isPrimary: false)
 
     private var hasNextEpisode = false
+    /// No episode because the lookup failed: the card says so and offers Try Again.
+    private var lookupFailed = false
+    private var hasPrimaryAction: Bool { hasNextEpisode || lookupFailed }
     private var countdownActive = false
     private var isOnScreen = false
 
@@ -90,7 +95,7 @@ final class PostVideoOverlayView: UIView {
         contentStack.addArrangedSubview(buttons)
         contentStack.setCustomSpacing(36, after: card)
 
-        playNextButton.onTap = { [weak self] in self?.onPlayNext?() }
+        playNextButton.onTap = { [weak self] in self?.performPrimaryAction() }
         dismissButton.onTap = { [weak self] in self?.onDismiss?() }
         playNextButton.onUserFocus = { [weak self] in self?.onUserFocusMove?() }
         dismissButton.onUserFocus = { [weak self] in self?.onUserFocusMove?() }
@@ -117,11 +122,13 @@ final class PostVideoOverlayView: UIView {
     // MARK: - Content
 
     /// `thumbnailURL` is the next episode's own image URL when it has one;
-    /// nil builds the Plex thumbnail URL.
+    /// nil builds the Plex thumbnail URL. An error with no episode is a failed lookup.
     func configure(nextEpisode: PlexMetadata?, serverURL: String, authToken: String,
-                   thumbnailURL: URL? = nil, errorMessage: String? = nil) {
+                   thumbnailURL: URL? = nil, errorMessage: String? = nil, isRetrying: Bool = false) {
         hasNextEpisode = nextEpisode != nil
-        headerLabel.text = hasNextEpisode ? String(localized: "Up Next") : String(localized: "End of Series")
+        lookupFailed = nextEpisode == nil && errorMessage != nil
+        playNextButton.alpha = isRetrying ? 0.5 : 1
+        headerLabel.text = hasPrimaryAction ? String(localized: "Up Next") : String(localized: "End of Series")
         headerSubtitleLabel.text = errorMessage ?? String(localized: "You've watched all available episodes")
         headerSubtitleLabel.isHidden = hasNextEpisode && errorMessage == nil
         card.isHidden = !hasNextEpisode
@@ -198,26 +205,34 @@ final class PostVideoOverlayView: UIView {
     }
 
     private func applyButtonState() {
-        playNextButton.isHidden = !hasNextEpisode
-        playNextButton.configure(
-            title: countdownActive ? String(localized: "Play Now") : String(localized: "postVideo.playNext", defaultValue: "Play Next"), systemImage: "play.fill")
+        playNextButton.isHidden = !hasPrimaryAction
+        if lookupFailed {
+            playNextButton.configure(title: String(localized: "Try Again"), systemImage: "arrow.clockwise")
+        } else {
+            playNextButton.configure(
+                title: countdownActive ? String(localized: "Play Now") : String(localized: "postVideo.playNext", defaultValue: "Play Next"), systemImage: "play.fill")
+        }
         // With a countdown running, Dismiss means "stop the countdown"; with
         // none, it means "close the card".
         dismissButton.configure(
             title: String(localized: "Dismiss"), systemImage: countdownActive ? nil : "xmark")
-        dismissButton.setPrimaryLook(!hasNextEpisode)
+        dismissButton.setPrimaryLook(!hasPrimaryAction)
+    }
+
+    private func performPrimaryAction() {
+        if lookupFailed { onRetry?() } else { onPlayNext?() }
     }
 
     // MARK: - Focus
 
     override var preferredFocusEnvironments: [UIFocusEnvironment] {
-        hasNextEpisode ? [playNextButton] : [dismissButton]
+        hasPrimaryAction ? [playNextButton] : [dismissButton]
     }
 
     override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
         for press in presses where press.type == .playPause {
-            if hasNextEpisode {
-                onPlayNext?()
+            if hasPrimaryAction {
+                performPrimaryAction()
                 return
             }
         }

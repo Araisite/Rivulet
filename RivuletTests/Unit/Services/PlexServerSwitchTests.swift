@@ -110,6 +110,43 @@ final class PlexServerSwitchTests: XCTestCase {
         guard case .error = auth.state else { return XCTFail("expected an error state, got \(auth.state)") }
     }
 
+    // MARK: Server back
+
+    func test_answerFromTheSelectedServer_endsTheOutage() {
+        auth.selectedServerURL = "http://192.168.0.5:32400"
+        auth.isConnected = false
+        auth.connectionError = "down"
+
+        auth.noteServerAnswered(url: "http://192.168.0.5:32400", token: auth.selectedServerToken)
+
+        XCTAssertTrue(auth.isConnected)
+        XCTAssertNil(auth.connectionError)
+    }
+
+    /// Another server's answer, or one asked for with the token from before a switch, says nothing
+    /// about the server in use.
+    func test_otherAnswers_leaveTheOutageStanding() {
+        auth.selectedServerURL = "http://192.168.0.5:32400"
+        auth.isConnected = false
+        auth.connectionError = "down"
+
+        auth.noteServerAnswered(url: "http://10.0.0.9:32400", token: auth.selectedServerToken)
+        auth.noteServerAnswered(url: "http://192.168.0.5:32400", token: "token-from-before-\(UUID().uuidString)")
+
+        XCTAssertFalse(auth.isConnected)
+        XCTAssertEqual(auth.connectionError, "down")
+    }
+
+    // MARK: PIN sign-in
+
+    func test_pinPolling_endsOnlyWhenPlexRefuses() {
+        XCTAssertTrue(PlexAuthManager.endsPINPolling(PlexAPIError.authenticationFailed))
+        XCTAssertFalse(PlexAuthManager.endsPINPolling(URLError(.timedOut)))
+        XCTAssertFalse(PlexAuthManager.endsPINPolling(URLError(.notConnectedToInternet)))
+        XCTAssertFalse(PlexAuthManager.endsPINPolling(PlexAPIError.invalidResponse))
+        XCTAssertFalse(PlexAuthManager.endsPINPolling(PlexAPIError.parsingError))
+    }
+
     // MARK: Settings wiring
 
     func test_pickerRows_haveDescriptors() {

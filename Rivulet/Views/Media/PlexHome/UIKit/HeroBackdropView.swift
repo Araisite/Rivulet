@@ -76,6 +76,9 @@ final class HeroBackdropView: UIView {
     /// image will load) — the caller marks readiness directly in that case.
     var onFirstImageLoaded: (() -> Void)?
 
+    /// Set when the page went up without its first image: that image then fades in instead of popping.
+    var fadesInFirstImage = false
+
     /// Apple's `parallaxRatio`: the image moves at half the page's speed.
     static let parallaxRatio: CGFloat = 0.5
     /// Apple's page animator: 1 s, its composed spring + cubic timing.
@@ -223,7 +226,15 @@ final class HeroBackdropView: UIView {
         guard currentPage.imageView.image != nil, currentPage.alpha > 0 else {
             currentPage.imageView.image = image
             currentPage.setOffset(0)
-            currentPage.alpha = 1
+            if fadesInFirstImage {
+                fadesInFirstImage = false
+                currentPage.alpha = 0
+                UIView.animate(withDuration: crossfadeDuration, delay: 0, options: [.curveEaseInOut]) {
+                    self.currentPage.alpha = 1
+                }
+            } else {
+                currentPage.alpha = 1
+            }
             isChangingBackdrop = false
             updateThemeVideoSuspension()
             onFirstImageLoaded?()

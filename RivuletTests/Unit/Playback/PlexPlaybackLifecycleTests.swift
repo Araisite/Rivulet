@@ -3,6 +3,7 @@
 
 import AVFoundation
 import Combine
+import UIKit
 import XCTest
 @testable import Rivulet
 
@@ -414,6 +415,8 @@ final class PlexPlaybackLifecycleTests: XCTestCase {
             CreditsBehavior.set(choice)
             let requests = Requests()
             let vm = try await player(requests, markers: [credits], type: "episode")
+            // The server answers, with no season to look in: the end of the series, not a failure.
+            vm.plexMetadataLookup = { _, _, _ in PlexMetadata() }
             let transition = expectation(description: "Credits transition for \(choice)")
             transition.isInverted = choice != .upNext
             var loading = false
@@ -618,7 +621,7 @@ final class PlexPlaybackLifecycleTests: XCTestCase {
         vm.reportPlaybackState(.playing)
         await vm.reportFinalProgress(time: 0, duration: 100)
         XCTAssertEqual(vm.metadata.ratingKey, "200")
-        XCTAssertEqual(requests.events, ["stopped:100", "watched:100", "stopped:200"])
+        XCTAssertEqual(requests.events, ["stopped:100", "stopped:200"])
     }
 
     func testNextEpisodeStopsOutgoingItemBeforeReportingIncomingItem() async throws {
@@ -648,6 +651,145 @@ final class PlexPlaybackLifecycleTests: XCTestCase {
             XCTAssertEqual(query?.first { $0.name == "X-Plex-Session-Identifier" }?.value, incomingSession)
         }
         vm.stopPlayback()
+    }
+
+    func testPickingAnotherEpisodeLeavesThisOneResumable() async throws {
+        let requests = Requests()
+        let vm = try await player(requests)
+        defer { vm.stopPlayback() }
+        vm.reportPlaybackState(.playing)
+        let picked = try JSONDecoder().decode(PlexMetadata.self, from: Data(
+            #"{"ratingKey":"200","type":"episode","title":"Picked","parentRatingKey":"season","index":5,"duration":100000,"Media":[{"id":1,"Part":[{"id":1,"key":"/library/parts/1/next.mkv"}]}]}"#.utf8))
+        await vm.playEpisode(picked)
+        vm.reportPlaybackState(.playing)
+        await vm.reportFinalProgress(time: 20, duration: 100)
+        XCTAssertEqual(vm.metadata.ratingKey, "200")
+        XCTAssertFalse(requests.events.contains("watched:100"))
+    }
+
+    func testFailedNextEpisodeLookupIsShownAtTheEndAndCanBeRetried() async throws {
+        let previous = UserDefaults.standard.object(forKey: AutoplayCountdown.storageKey)
+        defer { UserDefaults.standard.set(previous, forKey: AutoplayCountdown.storageKey) }
+        UserDefaults.standard.set(5, forKey: AutoplayCountdown.storageKey)
+        // The stubbed metadata lookup throws, so there is no season to look in.
+        let vm = try await player(Requests(), type: "episode")
+        defer { vm.stopPlayback() }
+        vm.reportPlaybackState(.playing)
+
+        await vm.handlePlaybackEnded()
+        XCTAssertEqual(vm.postVideoState, .hidden, "quiet at the credits")
+        XCTAssertTrue(vm.hasNextItem)
+
+        await vm.finishPlayback()
+        XCTAssertTrue(vm.isNextEpisodeLookupFailed)
+        XCTAssertFalse(vm.shouldDismiss)
+
+        await vm.retryNextEpisodeLookup()
+        XCTAssertTrue(vm.isNextEpisodeLookupFailed)
+        XCTAssertFalse(vm.isRetryingNextEpisode)
+
+        vm.plexMetadataLookup = { _, _, _ in PlexMetadata() }
+        await vm.retryNextEpisodeLookup()
+        XCTAssertFalse(vm.hasNextItem)
+        XCTAssertTrue(vm.shouldDismiss)
+    }
+
+    func testLeavingAFailedNextEpisodeLookupClosesThePlayer() async throws {
+        let previous = UserDefaults.standard.object(forKey: AutoplayCountdown.storageKey)
+        defer { UserDefaults.standard.set(previous, forKey: AutoplayCountdown.storageKey) }
+        UserDefaults.standard.set(5, forKey: AutoplayCountdown.storageKey)
+        let vm = try await player(Requests(), type: "episode")
+        defer { vm.stopPlayback() }
+        await vm.finishPlayback()
+        XCTAssertFalse(vm.shouldDismiss)
+        vm.closePostVideo()
+        XCTAssertTrue(vm.shouldDismiss)
+    }
+
+    func testDismissedUpNextComesBackAtTheEndWithoutACountdown() async throws {
+        let previous = UserDefaults.standard.object(forKey: AutoplayCountdown.storageKey)
+        defer { UserDefaults.standard.set(previous, forKey: AutoplayCountdown.storageKey) }
+        UserDefaults.standard.set(20, forKey: AutoplayCountdown.storageKey)
+        let entries = ["100", "200"].map { key in
+            PlaylistEntry(entryID: key, item: MediaItem(
+                ref: MediaItemRef(providerID: "plex:test", itemID: key), kind: .episode, title: key, sortTitle: nil,
+                overview: nil, year: nil, runtime: 100, parentRef: nil, grandparentRef: nil,
+                episodeNumber: nil, seasonNumber: nil, childProgress: nil,
+                userState: MediaUserState(isPlayed: false, viewOffset: 0, isFavorite: false, lastViewedAt: nil),
+                artwork: MediaArtwork(poster: nil, backdrop: nil, thumbnail: nil, logo: nil),
+                parentArtwork: nil, grandparentArtwork: nil))
+        }
+        for dismissed in [false, true] {
+            let vm = try await player(Requests(), type: "episode", queue: PlayQueue(entries: entries, startingAt: 0))
+            defer { vm.stopPlayback() }
+            if dismissed {
+                await vm.handlePlaybackEnded()
+                XCTAssertEqual(vm.countdownSeconds, 20)
+                vm.closePostVideo()
+                XCTAssertTrue(vm.upNextCollapsed)
+            }
+            await vm.finishPlayback()
+            XCTAssertEqual(vm.postVideoState, .showingEpisodeSummary)
+            XCTAssertEqual(vm.countdownSeconds, dismissed ? 0 : 20)
+        }
+    }
+
+    func testAutoSkipCountdownHoldsWhilePaused() async throws {
+        let defaults = UserDefaults.standard
+        let keys = ["showSkipIntro", "autoSkipIntro"]
+        let previous = keys.map { defaults.object(forKey: $0) }
+        defer { for (key, value) in zip(keys, previous) { defaults.set(value, forKey: key) } }
+        MarkerSkipMode.set(.automatic, for: "intro")
+        let intro = PlexMarker(id: 1, type: "intro", startTimeOffset: 10000, endTimeOffset: 60000)
+        let vm = try await player(Requests(), markers: [intro], type: "episode")
+        defer { vm.cancelSkipCountdown(); vm.stopPlayback() }
+        vm.updatePlaybackState(.playing)
+        vm.checkMarkers(at: 11)
+        XCTAssertEqual(vm.skipCountdownSeconds, 5)
+        XCTAssertFalse(vm.isSkipCountdownHeld)
+
+        vm.updatePlaybackState(.paused)
+        XCTAssertTrue(vm.isSkipCountdownHeld)
+        try await Task.sleep(for: .milliseconds(1300))
+        XCTAssertEqual(vm.skipCountdownSeconds, 5)
+
+        vm.updatePlaybackState(.playing)
+        XCTAssertFalse(vm.isSkipCountdownHeld)
+        try await Task.sleep(for: .milliseconds(1300))
+        XCTAssertEqual(vm.skipCountdownSeconds, 4)
+        vm.cancelSkipCountdown()
+        XCTAssertEqual(vm.skipCountdownSeconds, 0)
+    }
+
+    func testTryAgainResumesWhereTheViewerWas() {
+        func offset(_ start: TimeInterval?, at position: TimeInterval, of duration: TimeInterval, started: Bool) -> TimeInterval? {
+            UniversalPlayerViewModel.retryOffset(startOffset: start, position: position, duration: duration, hasStarted: started)
+        }
+        XCTAssertEqual(offset(600, at: 2400, of: 6000, started: true), 2400)
+        XCTAssertEqual(offset(nil, at: 2400, of: 6000, started: true), 2400)
+        // Never played: where the start was headed.
+        XCTAssertEqual(offset(600, at: 0, of: 6000, started: false), 600)
+        XCTAssertNil(offset(nil, at: 0, of: 6000, started: false))
+        // No clock or no length to trust.
+        XCTAssertEqual(offset(600, at: 0, of: 6000, started: true), 600)
+        XCTAssertEqual(offset(600, at: 2400, of: 0, started: true), 600)
+        XCTAssertEqual(offset(nil, at: 6000, of: 6000, started: true), 5995)
+    }
+
+    func testLoadingImagesThatArriveLateOnlyReachTheirOwnItem() async throws {
+        let vm = try await player(Requests())
+        defer { vm.stopPlayback() }
+        XCTAssertNil(vm.loadingArtImage)
+        let art = UIImage(), poster = UIImage()
+        vm.setLoadingImages(art: art)
+        vm.setLoadingImages(thumb: poster)
+        XCTAssertTrue(vm.loadingArtImage === art)
+        XCTAssertTrue(vm.loadingThumbImage === poster)
+        let next = try JSONDecoder().decode(PlexMetadata.self, from: Data(
+            #"{"ratingKey":"200","type":"episode","title":"Next","parentRatingKey":"season","index":2,"duration":100000,"Media":[{"id":1,"Part":[{"id":1,"key":"/library/parts/1/next.mkv"}]}]}"#.utf8))
+        await vm.playEpisode(next)
+        vm.setLoadingImages(art: UIImage())
+        XCTAssertTrue(vm.loadingArtImage === art)
     }
 
     func testRepeatedPlayingAfterBufferingDoesNotDuplicateTimeline() async throws {
@@ -756,6 +898,7 @@ final class PlexPlaybackLifecycleTests: XCTestCase {
     func testExitWhileFinalStopIsPendingDoesNotOpenUpNext() async throws {
         let requests = Requests()
         let vm = try await player(requests, type: "episode")
+        vm.plexMetadataLookup = { _, _, _ in PlexMetadata() }
         requests.holdStop = true
         let arrived = expectation(description: "final stop in flight")
         requests.firstArrived = arrived
@@ -1136,7 +1279,7 @@ final class PlexPlaybackLifecycleTests: XCTestCase {
         release?.resume()
         await handoff.value
         await vm.reportFinalProgress(time: 0, duration: 100)
-        XCTAssertEqual(requests.events, ["playing:100", "stopped:100", "watched:100", "stopped:200"])
+        XCTAssertEqual(requests.events, ["playing:100", "stopped:100", "stopped:200"])
         XCTAssertNil(vm.player)
         XCTAssertNil(vm.aetherPlayer)
     }

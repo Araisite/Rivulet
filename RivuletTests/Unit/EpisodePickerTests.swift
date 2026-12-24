@@ -198,6 +198,64 @@ final class EpisodePickerTests: XCTestCase {
         XCTAssertEqual(EpisodePicker.playTitle(resumes: false, watched: true), "Play Again")
     }
 
+    // MARK: - firstEpisode (Watch from Beginning)
+
+    private func container(_ id: String, kind: MediaKind, season: Int? = nil) -> MediaItem {
+        MediaItem(
+            ref: MediaItemRef(providerID: "plex:test", itemID: id), kind: kind, title: id, sortTitle: nil,
+            overview: nil, year: nil, runtime: nil, parentRef: nil, grandparentRef: nil, episodeNumber: nil,
+            seasonNumber: season, childProgress: nil,
+            userState: MediaUserState(isPlayed: false, viewOffset: 0, isFavorite: false, lastViewedAt: nil),
+            artwork: MediaArtwork(poster: nil, backdrop: nil, thumbnail: nil, logo: nil),
+            parentArtwork: nil, grandparentArtwork: nil)
+    }
+
+    func testFirstEpisodeOfAShowIsSeasonOneNotASpecialNorTheNextUnwatched() async {
+        let provider = StubMediaProvider(id: "plex:test")
+        provider.childrenByParent = [
+            "show": [container("s0", kind: .season, season: 0), container("s2", kind: .season, season: 2),
+                     container("s1", kind: .season, season: 1)],
+            "s0": [episode("special", season: 0, number: 1)],
+            "s1": [episode("s1e2", number: 2, offset: 600), episode("s1e1", number: 1, played: true)],
+            "s2": [episode("s2e1", season: 2, number: 1)],
+        ]
+        let first = await EpisodePicker.firstEpisode(of: container("show", kind: .show), provider: provider)
+        XCTAssertEqual(first?.ref.itemID, "s1e1")
+    }
+
+    func testFirstEpisodeSkipsAnEmptySeasonAndFallsBackToSpecials() async {
+        let provider = StubMediaProvider(id: "plex:test")
+        provider.childrenByParent = [
+            "show": [container("s0", kind: .season, season: 0), container("s1", kind: .season, season: 1),
+                     container("s2", kind: .season, season: 2)],
+            "s0": [episode("special", season: 0, number: 1)],
+            "s2": [episode("s2e1", season: 2, number: 1)],
+        ]
+        let show = container("show", kind: .show)
+        var first = await EpisodePicker.firstEpisode(of: show, provider: provider)
+        XCTAssertEqual(first?.ref.itemID, "s2e1")
+
+        provider.childrenByParent["s2"] = nil
+        first = await EpisodePicker.firstEpisode(of: show, provider: provider)
+        XCTAssertEqual(first?.ref.itemID, "special")
+    }
+
+    func testFirstEpisodeOfASeasonPassesOverASpecialListedInside() async {
+        let provider = StubMediaProvider(id: "plex:test")
+        provider.childrenByParent = ["s1": [episode("special", season: 0, number: 1), episode("s1e1", number: 1)]]
+        let first = await EpisodePicker.firstEpisode(of: container("s1", kind: .season, season: 1), provider: provider)
+        XCTAssertEqual(first?.ref.itemID, "s1e1")
+    }
+
+    func testFirstEpisodeIsNilWhenNothingIsPlayable() async {
+        let provider = StubMediaProvider(id: "plex:test")
+        let ofShow = await EpisodePicker.firstEpisode(of: container("show", kind: .show), provider: provider)
+        XCTAssertNil(ofShow)
+        let ofCollection = await EpisodePicker.firstEpisode(of: container("c", kind: .collection), provider: provider)
+        XCTAssertNil(ofCollection)
+    }
+
+
     // MARK: - isInProgress
 
     func testIsInProgressSemantics() {

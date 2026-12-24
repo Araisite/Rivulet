@@ -909,6 +909,72 @@ final class TrackPreferenceTests: XCTestCase {
         XCTAssertEqual(start.subtitle, .track(0))
     }
 
+    // MARK: - Languages by library
+
+    private let anime = TrackIntents(library: "testserver/9")
+    private let movies = TrackIntents(library: "testserver/1")
+
+    private func clearLibraries() {
+        for intents in [anime, movies] { intents.ownAudio = nil; intents.setSubtitles(mode: nil) }
+    }
+
+    /// Japanese with French subtitles for one library, the original language everywhere else.
+    func testALibrarysOwnLanguagesStartItsTitles() {
+        clearLibraries(); defer { clearLibraries() }
+        TrackIntentStore.audioIntent = AudioIntent(language: TrackLanguage.original)
+        TrackIntentStore.subtitleIntent = .foreignAudio(language: "fra", hearingImpaired: false)
+        anime.ownAudio = AudioIntent(language: "jpn")
+        anime.setSubtitles(mode: .always, language: "fra")
+        let file = streams(#"""
+            [{"id":1,"streamType":2,"index":1,"languageCode":"fre","codec":"eac3","default":true},
+             {"id":2,"streamType":2,"index":2,"languageCode":"jpn","codec":"aac"},
+             {"id":3,"streamType":3,"index":3,"languageCode":"fre","codec":"srt"}]
+            """#)
+        let inAnime = TrackIntentResolver.startingPlexSelection(streams: file, intents: anime)
+        XCTAssertEqual(inAnime.audio, 2)
+        XCTAssertEqual(inAnime.subtitle, .track(3))
+        let inMovies = TrackIntentResolver.startingPlexSelection(streams: file, intents: movies)
+        XCTAssertEqual(inMovies.audio, 1)
+        XCTAssertEqual(inMovies.subtitle, .off)
+    }
+
+    func testAPlayerPickChangesOnlyTheChoiceItCameFrom() {
+        clearLibraries(); defer { clearLibraries() }
+        TrackIntentStore.audioIntent = AudioIntent(language: "eng")
+        TrackIntentStore.subtitleIntent = .track(language: "eng", forced: false, hearingImpaired: false, codec: nil)
+        anime.ownAudio = AudioIntent(language: "jpn")
+        anime.setSubtitles(mode: .always, language: "fra")
+        anime.savePick(audio: audio(1, lang: "kor"))
+        anime.savePick(nil, audioLanguage: "kor")
+        XCTAssertEqual(anime.ownAudio?.language, "kor")
+        XCTAssertEqual(anime.ownSubtitles, .off)
+        XCTAssertEqual(TrackIntentStore.audioIntent?.language, "eng")
+        XCTAssertEqual(TrackIntentStore.subtitleIntent?.language, "eng")
+        // A library with nothing of its own still saves for the whole profile.
+        movies.savePick(audio: audio(1, lang: "spa"))
+        XCTAssertNil(movies.ownAudio)
+        XCTAssertEqual(TrackIntentStore.audioIntent?.language, "spa")
+    }
+
+    func testDefaultGoesBackToTheProfilesChoice() {
+        clearLibraries(); defer { clearLibraries() }
+        TrackIntentStore.audioIntent = AudioIntent(language: "eng")
+        anime.ownAudio = AudioIntent(language: "jpn")
+        anime.setSubtitles(mode: .off)
+        XCTAssertEqual(anime.effectiveAudioIntent.language, "jpn")
+        clearLibraries()
+        XCTAssertEqual(anime.effectiveAudioIntent.language, "eng")
+        XCTAssertNil(anime.subtitleMode)
+    }
+
+    /// The other server's section 9 is another library, and a Jellyfin item names none.
+    func testTheLibraryIsKeyedByServerAndSection() {
+        XCTAssertEqual(TrackIntents(providerID: "plex:abc", libraryID: "9").library, "abc/9")
+        XCTAssertNil(TrackIntents(providerID: "plex:abc", libraryID: nil).library)
+        XCTAssertNil(TrackIntents(providerID: "jellyfin:abc", libraryID: "9").library)
+        XCTAssertTrue(SyncCatalog.isSynced("trackIntent.library.abc/9.audio_user_7"))
+    }
+
     // MARK: - Opening audio
 
     /// The reported file: the better English track is listed second. The engine opens on the

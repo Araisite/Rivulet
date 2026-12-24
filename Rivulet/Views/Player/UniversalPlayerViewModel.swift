@@ -195,6 +195,8 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
     /// a BIF holds every trickplay frame of the item, so a binge would otherwise
     /// accumulate them for the process lifetime.
     private(set) var preloadedThumbnailPartId: Int?
+    /// Away from home: the wait before the BIF is fetched.
+    private var thumbnailPreloadTask: Task<Void, Never>?
 
     /// Where scrub stills come from: the Plex server's BIF, or frames the
     /// engine decodes from the playing file.
@@ -227,7 +229,12 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
     private var skippedCreditsIds: Set<Int> = []  // Track skipped credits by ID (can have multiple)
     private var skippedCommercialIds: Set<Int> = []  // Track skipped commercials by ID
     private var skippedRecapIds: Set<Int> = []  // Track skipped recaps by ID (IntroDB backup)
-    private var hasTriggeredPostVideo = false
+    private var hasTriggeredPostVideo = false {
+        didSet { if !hasTriggeredPostVideo { upNextDismissed = false } }
+    }
+    /// The viewer closed Up Next: at the end it comes back without a countdown. A rewind past the
+    /// credits or another item clears it.
+    private var upNextDismissed = false
     /// Up Next was closed with a next episode waiting: the skip pill stands in for it, labelled "Up Next".
     @Published private(set) var upNextCollapsed = false {
         didSet { if upNextCollapsed != oldValue { skipPillDismissed = false } }
@@ -240,6 +247,10 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
     @Published var skipCountdownSeconds: Int = 0
     private var skipCountdownTimer: Timer?
     private let skipCountdownDelaySeconds: Int = 5
+    /// What the countdown skips at 0; nil while none is active.
+    private var skipCountdownMarker: PlexMarker?
+    /// The countdown waits: nothing counts down while paused, buffering or scrubbing.
+    @Published private(set) var isSkipCountdownHeld = false
     /// Tracks if the user cancelled the auto-skip countdown for the CURRENT
     /// marker (Menu press): keeps the manual pill up without restarting the
     /// countdown. Reset when the active marker clears or the user seeks back.
@@ -397,7 +408,7 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
     /// What the menu's On turns on: the showing track, else the saved language's full track.
     var subtitleOnTrackId: Int? {
         if let currentSubtitleTrackId { return currentSubtitleTrackId }
-        let language = TrackIntentStore.effectiveSubtitleIntent.language ?? TrackLanguage.device
+        let language = trackIntents.effectiveSubtitleIntent.language ?? TrackLanguage.device
         let full = SubtitleIntent.track(language: language, forced: false, hearingImpaired: false, codec: nil)
         return TrackIntentResolver.resolveSubtitle(intent: full, in: subtitleTracks)?.id
             ?? subtitleTracks.first { !$0.isForced }?.id
@@ -764,6 +775,13 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
     /// Where the item comes from. `.plex` is the legacy path; every
     /// `.provider` branch below returns before any Plex request is built.
     private(set) var source: PlaybackSource = .plex
+    /// The languages this title plays by: its library's own, else the profile's.
+    private var trackIntents: TrackIntents {
+        switch source {
+        case .plex: TrackIntents(item: metadata)
+        case .provider(let playback): TrackIntents(playback: playback)
+        }
+    }
 
     // MARK: - Progress Reporting
 
@@ -806,8 +824,10 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
 
     // MARK: - Loading Screen Images (passed from detail view for instant display)
 
-    let loadingArtImage: UIImage?
-    let loadingThumbImage: UIImage?
+    @Published private(set) var loadingArtImage: UIImage?
+    @Published private(set) var loadingThumbImage: UIImage?
+    /// The item the loading images belong to; a swap leaves it behind.
+    private let loadingImagesKey: String?
     /// Season/show poster fetched for Now Playing artwork (episodes only)
     private var seasonPosterImage: UIImage?
 
@@ -871,7 +891,8 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
     /// What is playing: the untouched file, or a transcode at a step.
     @Published private(set) var activeStreamPlan: StreamPlan = .original
     private var isHomeLocation = true
-    /// Last successful probe; Up Next and menu changes reuse it for 10 minutes.
+    /// Last successful probe; Up Next and menu changes reuse it for 10 minutes, and other plays
+    /// through `ThroughputCache`.
     private var lastThroughput: (kbps: Int, at: Date)?
     private var stallTracker = StallTracker()
     private var longStallTask: Task<Void, Never>?
@@ -1005,6 +1026,9 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
     private var nextProviderPrepare: (key: String, task: Task<ProviderPlayback?, Never>)?
     /// Shown on the post-video page when the next episode can't be prepared.
     @Published private(set) var nextEpisodeError: String?
+    @Published private(set) var isRetryingNextEpisode = false
+    /// The last `fetchFullMetadataIfNeeded` for this item got no answer.
+    private var fullMetadataFetchFailed = false
     /// Bumped by every `stopPlayback()`, so a swap that awaited its provider
     /// can tell the player was torn down meanwhile.
     private var stopCount = 0
@@ -1044,14 +1068,15 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
         self.plexProgressReporter = plexProgressReporter
         self.startOffset = startOffset
         self.playQueue = playQueue
-        self.loadingArtImage = loadingArtImage
-        self.loadingThumbImage = loadingThumbImage
+        self.loadingImagesKey = metadata.ratingKey
         let hideControls = Self.hidePlaybackControlsOnStart
         self.startsWithControlsHidden = hideControls
         self.showControls = !hideControls
         // The server's duration until the engine reports its own, so the bar's
         // fill shows with the first times instead of a second after them.
         self.duration = Self.metadataDuration(metadata)
+        self.loadingArtImage = loadingArtImage
+        self.loadingThumbImage = loadingThumbImage
 
         let isAirPlayRoute = Self.isAirPlayOutput()
         let hasDolbyVision = metadata.hasDolbyVision
@@ -1078,6 +1103,10 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
         scrub.onBegan = { [weak self] in self?.controlsTimer?.invalidate() }
         scrub.onScrubTimeChanged = { [weak self] in self?.loadThumbnail(for: $0) }
         scrub.$isScrubbing.assign(to: &$isScrubbing)
+        // The published value: `isScrubbing` still holds the old one here.
+        scrub.$isScrubbing.removeDuplicates()
+            .sink { [weak self] in self?.updateSkipCountdownHold(isScrubbing: $0) }
+            .store(in: &cancellables)
         scrub.$scrubTime.assign(to: &$scrubTime)
         scrub.$scrubSpeed.assign(to: &$scrubSpeed)
         scrub.$wheelScrubbing.assign(to: &$wheelScrubbing)
@@ -1506,7 +1535,7 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
     private func fallBackToGeneratedSubtitles() {
         guard SettingsStore.bool(Self.generatedSubtitlesFallbackKey, default: false),
               offersGeneratedSubtitles, currentSubtitleTrackId == nil, !subtitlesPickedOff,
-              TrackIntentResolver.allowsGeneratedSubtitles(intent: TrackIntentStore.effectiveSubtitleIntent,
+              TrackIntentResolver.allowsGeneratedSubtitles(intent: trackIntents.effectiveSubtitleIntent,
                                                            tracks: subtitleTracks, audioLanguage: playingAudioLanguage)
         else { return }
         if case .off = carriedSubtitleSelection { return }
@@ -1887,6 +1916,9 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
                     let loadedEnd = loaded.map { String(format: "%.1f", CMTimeGetSeconds($0.start) + CMTimeGetSeconds($0.duration)) } ?? "?"
                     print("[Player] rate→0 (was playing) at \(time)s bufEmpty=\(bufEmpty) keepUp=\(keepUp) tcs=\(player.timeControlStatus.rawValue) loadedTo=\(loadedEnd)s")
                     self.updatePlaybackState(.paused)
+                } else if player.timeControlStatus == .paused, self.playbackState == .buffering {
+                    // Paused while stalled: no longer waiting for data.
+                    self.updatePlaybackState(.paused)
                 }
             }
         }
@@ -2082,6 +2114,7 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
         trackQualityStall(from: playbackState, to: state)
         playbackState = state
         isBuffering = state == .buffering
+        updateSkipCountdownHold(isScrubbing: isScrubbing)
         switch state {
         case .playing: diagnostics.noteStarted()
         case .ended: diagnostics.noteEnd(.ended, position: currentTime)
@@ -2203,6 +2236,13 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
         SentrySDK.addBreadcrumb(breadcrumb)
     }
 
+    /// Stalled with only the picture up: a scrub, Up Next and the pause screen draw their own state,
+    /// and a paused seek is not a wait.
+    var showsBufferingIndicator: Bool {
+        playbackState == .buffering && !isScrubbing && postVideoState == .hidden
+            && pausePresentation == .frame && aetherPlayer?.intendsToPlay != false
+    }
+
     // MARK: - Playback Controls
 
     func retryPlayback() async {
@@ -2216,12 +2256,24 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
         hasRetriedWithoutEnrichment = false
         isAttemptingRivuletHLSFallback = false
 
+        startOffset = Self.retryOffset(startOffset: startOffset, position: currentTime, duration: duration,
+                                       hasStarted: currentItemHasStarted)
+
         // Stop existing player before retrying
         stopPlayback()
+        // A retry that fails before its first frame keeps this offset for the next one.
+        currentItemHasStarted = false
         resetPreparedStreamContext()
         plexStopDelivery = nil
 
         await startPlayback()
+    }
+
+    /// Where Try Again starts: the last position once the item has played, else where its start was headed.
+    nonisolated static func retryOffset(startOffset: TimeInterval?, position: TimeInterval,
+                                        duration: TimeInterval, hasStarted: Bool) -> TimeInterval? {
+        guard hasStarted, duration > 0, position.isFinite, position > 0 else { return startOffset }
+        return min(position, max(0, duration - 5))
     }
 
     func startPlayback() async {
@@ -2229,7 +2281,7 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
         await beginCinemaExtrasIfNeeded()
         guard stops == stopCount, !Task.isCancelled else { return }
         // Overlaps the metadata fetch; it reads only artwork paths that fetch never writes.
-        let seasonPoster = Task { await fetchSeasonPosterIfNeeded() }
+        Task { [weak self] in await self?.fetchSeasonPosterIfNeeded() }
         // Fetch detailed metadata if markers or chapters are missing
         let hasMarkers = !(metadata.Marker ?? []).isEmpty
         let hasChapters = !(metadata.Chapter ?? []).isEmpty
@@ -2258,10 +2310,6 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
                 await self?.backfillMarkersFromIntroDB()
             }
         }
-
-        // Season/show poster for Now Playing artwork (episodes)
-        await seasonPoster.value
-        guard stops == stopCount, !Task.isCancelled else { return }
 
         // Resolve the title logo for the pause screen.
         fetchTitleLogoIfNeeded()
@@ -2858,7 +2906,7 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
             languages.append(contentsOf: languageCandidates(for: track))
         }
 
-        let audioIntent = TrackIntentStore.effectiveAudioIntent
+        let audioIntent = trackIntents.effectiveAudioIntent
         if audioIntent.language != TrackLanguage.original {
             languages.append(audioIntent.language)
         } else if let main = TrackIntentResolver.resolveAudio(intent: audioIntent, in: plexAudioTracksFromMetadata()) {
@@ -2886,16 +2934,16 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
             break
         }
 
-        switch TrackIntentStore.effectiveSubtitleIntent {
+        switch trackIntents.effectiveSubtitleIntent {
         case let .track(language, _, _, _) where !language.isEmpty:
             languages.append(language)
         case .off:
             break
         case .foreignAudio:
-            let audio = TrackIntentResolver.resolveAudio(intent: TrackIntentStore.effectiveAudioIntent,
+            let audio = TrackIntentResolver.resolveAudio(intent: trackIntents.effectiveAudioIntent,
                                                          in: plexAudioTracksFromMetadata())
             if let track = TrackIntentResolver.resolveSubtitle(
-                intent: TrackIntentStore.effectiveSubtitleIntent, in: plexSubtitleTracksFromMetadata(),
+                intent: trackIntents.effectiveSubtitleIntent, in: plexSubtitleTracksFromMetadata(),
                 audioLanguage: audio?.languageCode ?? audio?.language) {
                 languages.append(contentsOf: languageCandidates(for: track))
             }
@@ -3299,6 +3347,26 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
         return items
     }
 
+    /// Images that arrive once the player is open; nil keeps what is there. Dropped when another
+    /// item has taken this one's place, but not while a trailer plays ahead of it.
+    func setLoadingImages(art: UIImage? = nil, thumb: UIImage? = nil) {
+        guard (cinemaFeature ?? metadata).ratingKey == loadingImagesKey else { return }
+        let shown = nowPlayingArtwork()
+        if let art, art !== loadingArtImage { loadingArtImage = art }
+        if let thumb, thumb !== loadingThumbImage { loadingThumbImage = thumb }
+        if nowPlayingArtwork() !== shown { refreshExternalMetadata() }
+    }
+
+    /// Artwork that landed after the load. Both the engine and `AVPlayerItem` take new metadata on a
+    /// live item; before one exists the load itself reads it.
+    private func refreshExternalMetadata() {
+        if let aetherPlayer {
+            aetherPlayer.setExternalMetadata(buildExternalMetadata())
+        } else if let item = player?.currentItem {
+            item.externalMetadata = buildExternalMetadata()
+        }
+    }
+
     /// Select the best artwork image for Now Playing.
     /// Episodes: season poster → show poster → episode thumb → backdrop
     /// Movies: poster (thumb) → backdrop
@@ -3315,7 +3383,7 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
     private var isLaterQueueItem: Bool { playQueue != nil && itemGeneration > 0 }
 
     /// Fetch the season or show poster for episode Now Playing artwork.
-    /// Called before building external metadata so the image is ready.
+    /// Runs beside the load, so the start never waits for it; the metadata follows when it lands.
     private func fetchSeasonPosterIfNeeded() async {
         let isEpisode = metadata.type == "episode"
         guard isEpisode || isLaterQueueItem else { return }
@@ -3335,6 +3403,7 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
         guard let image = await ImageCacheManager.shared.image(for: url),
               generation == itemGeneration else { return }
         seasonPosterImage = image
+        refreshExternalMetadata()
     }
 
     /// Resolve the title logo for the pause screen:
@@ -3843,7 +3912,12 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
 
     /// Link speed from a ranged read of the best version's file; nil when the probe fails.
     private func throughputKbps() async -> Int? {
-        if let last = lastThroughput, Date().timeIntervalSince(last.at) < 600 { return last.kbps }
+        if let last = lastThroughput, Date().timeIntervalSince(last.at) < ThroughputCache.lifetime { return last.kbps }
+        let cacheKey = ThroughputCache.Key(serverURL: serverURL)
+        if let cacheKey, let known = ThroughputCache.shared.reading(for: cacheKey) {
+            lastThroughput = known
+            return known.kbps
+        }
         var probe = metadata
         probe.Media = VersionRanking.select(baseVersionChoice, in: serverOrderedMedia).media
         guard let server = URL(string: serverURL),
@@ -3852,9 +3926,19 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
         let kbps = await ThroughputProbe.measure(
             url: direct.url, headers: rivuletDirectPlayHeaders(),
             data: { try await PlexNetworkManager.shared.openEndedData(for: $0, delegate: $1) })
-        if let kbps { lastThroughput = (kbps, Date()) }
+        if let kbps {
+            let reading = (kbps: kbps, at: Date())
+            lastThroughput = reading
+            if let cacheKey { ThroughputCache.shared.store(reading, for: cacheKey) }
+        }
         diagnostics.step("throughput_probe", detail: kbps.map { "\($0) kbps" } ?? "failed")
         return kbps
+    }
+
+    /// The server the link speed was measured against.
+    private var throughputServerURL: String {
+        if case .provider(let playback) = source { return playback.quality.probeURL?.absoluteString ?? "" }
+        return serverURL
     }
 
     /// Up Next may reuse a prewarmed direct URL only when nothing could turn the next item into a transcode.
@@ -3894,6 +3978,8 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
         longStallTask?.cancel()
         longStallTask = nil
         stallTracker.noteStepDown()
+        // The link did not hold what it measured, so the next play measures it again.
+        if let key = ThroughputCache.Key(serverURL: throughputServerURL) { ThroughputCache.shared.forget(key) }
         // The watchdog's seek-and-kick would race the reload.
         cancelAetherStallWatchdog()
         enqueueStreamWork { vm in
@@ -4187,7 +4273,7 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
     private var startingTrackSelection: TrackPicks {
         let override = carriedAudioTrackId.flatMap { id in plexAudioTracksFromMetadata().contains { $0.id == id } ? id : nil }
         let start = TrackIntentResolver.startingPlexSelection(streams: metadata.Media?.first?.Part?.first?.Stream ?? [],
-                                                              audioOverride: override)
+                                                              audioOverride: override, intents: trackIntents)
         switch carriedSubtitleSelection {
         case .off:
             return TrackPicks(audio: start.audio, subtitle: .off)
@@ -4955,7 +5041,7 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
             if let id = captionsOnMute.activate(
                 current: subtitleTracks.first { $0.id == currentSubtitleTrackId },
                 tracks: subtitleTracks,
-                preferredLanguage: CaptionsOnMuteLogic.language(of: TrackIntentStore.subtitleIntent),
+                preferredLanguage: CaptionsOnMuteLogic.language(of: trackIntents.subtitleIntent),
                 audioLanguage: audio?.languageCode ?? audio?.language
             ) {
                 selectSubtitleTrackWithoutSaving(id: id, reloadsTranscode: false)
@@ -5079,6 +5165,7 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
             return
         }
 
+        let generation = itemGeneration
         Task {
             let thumbnail = await PlexThumbnailService.shared.getThumbnail(
                 partId: partId,
@@ -5086,6 +5173,8 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
                 serverURL: serverURL,
                 authToken: authToken
             )
+            // The first scrub can wait for the whole BIF: its still is for nobody once the scrub is over.
+            guard self.isScrubbing, generation == self.itemGeneration else { return }
             // The BIF index just 404'd: this scrub, and every later one, decodes.
             if thumbnail == nil, self.currentScrubThumbnailSource == .engine {
                 self.loadEngineThumbnail(for: time)
@@ -5157,6 +5246,26 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
         }
         // print("🖼️ Preloading BIF thumbnails for part \(partId)")
         preloadedThumbnailPartId = partId
+        thumbnailPreloadTask?.cancel()
+        let (serverURL, authToken) = (serverURL, authToken)
+        guard StreamingQuality.isHome(serverURL: serverURL) else {
+            // The whole file, tens of MB, would share a remote link with the first minute of video.
+            // The first scrub fetches it sooner (`loadThumbnail`).
+            thumbnailPreloadTask = Task { [weak self] in
+                var steadySeconds = 0
+                while steadySeconds < Self.remoteThumbnailDelay {
+                    try? await Task.sleep(for: .seconds(1))
+                    guard !Task.isCancelled, let self else { return }
+                    switch self.playbackState {
+                    case .playing: steadySeconds += 1
+                    case .paused: break
+                    default: steadySeconds = 0
+                    }
+                }
+                PlexThumbnailService.shared.preloadBIF(partId: partId, serverURL: serverURL, authToken: authToken)
+            }
+            return
+        }
         PlexThumbnailService.shared.preloadBIF(
             partId: partId,
             serverURL: serverURL,
@@ -5164,10 +5273,15 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
         )
     }
 
+    /// Seconds of steady playback before a remote server's BIF is fetched.
+    private static let remoteThumbnailDelay = 60
+
     /// Drop the outgoing item's BIF. Safe to call when nothing is cached; a
     /// later scrub re-fetches on demand.
     private func releaseThumbnailCache() {
         providerScrubPreviews.clear()
+        thumbnailPreloadTask?.cancel()
+        thumbnailPreloadTask = nil
         guard let partId = preloadedThumbnailPartId else { return }
         preloadedThumbnailPartId = nil
         PlexThumbnailService.shared.clearCache(partId: partId)
@@ -5183,11 +5297,11 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
 
         // Cinema clip picks belong to the clip. Picking the existing intent also leaves it alone.
         if !isPlayingCinemaExtra, let track = audioTracks.first(where: { $0.id == id }),
-           TrackIntentResolver.resolveAudio(intent: TrackIntentStore.effectiveAudioIntent, in: audioTracks)?.id != id {
-            TrackIntentStore.audioIntent = AudioIntent(from: track)
+           TrackIntentResolver.resolveAudio(intent: trackIntents.effectiveAudioIntent, in: audioTracks)?.id != id {
+            trackIntents.savePick(audio: track)
         }
         // Foreign Audio follows the new language, unless subtitles were turned off for this title.
-        if case .foreignAudio = TrackIntentStore.effectiveSubtitleIntent, !subtitlesPickedOff {
+        if case .foreignAudio = trackIntents.effectiveSubtitleIntent, !subtitlesPickedOff {
             applyGlobalSubtitleIntent()
         }
     }
@@ -5224,7 +5338,7 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
             return
         }
         guard !isPlayingCinemaExtra else { return }
-        TrackIntentStore.savePick(
+        trackIntents.savePick(
             id.flatMap { id in subtitleTracks.first { $0.id == id } }, audioLanguage: playingAudioLanguage)
     }
 
@@ -5252,7 +5366,7 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
 
     func searchSubtitles() async throws -> [SubtitleSearchResult] {
         let language = SubtitleSearchLanguage.alpha2(
-            preferred: TrackIntentStore.effectiveSubtitleIntent.language, device: TrackLanguage.device)
+            preferred: trackIntents.effectiveSubtitleIntent.language, device: TrackLanguage.device)
         return try await subtitleSearcher?.search(language: language) ?? []
     }
 
@@ -5279,7 +5393,7 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
             guard let arrived else {
                 return showCompatibilityNotice(PlaybackNotice(title: String(localized: "Subtitles Didn't Arrive"), symbol: "captions.bubble"))
             }
-            TrackIntentStore.savePick(arrived, audioLanguage: playingAudioLanguage)
+            trackIntents.savePick(arrived, audioLanguage: playingAudioLanguage)
             tracks.subtitle = .track(arrived.id)
             hideCompatibilityNotice()
             enqueueStreamWork { vm in
@@ -5421,7 +5535,7 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
     /// The server's audio pick from the account's language, while no audio language is saved (#382).
     private var plexChosenAudioStreamId: Int? {
         TrackIntentResolver.plexChosenAudioStreamID(in: metadata.Media?.first?.Part?.first?.Stream ?? [],
-                                                    hasAudioIntent: TrackIntentStore.audioIntent != nil)
+                                                    hasAudioIntent: trackIntents.audioIntent != nil)
     }
 
     /// Select the audio the load opened on (`startingTrackSelection`), mapped onto the merged list
@@ -5431,7 +5545,8 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
         let carried = carriedAudioTrackId != nil
         let opened = startingTrackSelection.audio.flatMap(audioTrackMatchingPlexStreamId)
         carriedAudioTrackId = nil
-        if let track = TrackIntentResolver.engineAudio(opened: opened, in: audioTracks, carried: carried) {
+        if let track = TrackIntentResolver.engineAudio(opened: opened, in: audioTracks, carried: carried,
+                                                           intent: trackIntents.effectiveAudioIntent) {
             selectAudioTrackWithoutSaving(id: track.id)
         } else if let id = currentAudioTrackId, audioTracks.contains(where: { $0.id == id }) {
             selectAudioTrackWithoutSaving(id: id)
@@ -5475,9 +5590,9 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
     private func applyGlobalSubtitleIntent() {
         // 2. Global subtitle intent, read only: no match means off for this
         //    title, and the stored intent is kept. Only a user pick writes it.
-        let match = TrackIntentResolver.resolveSubtitle(intent: TrackIntentStore.effectiveSubtitleIntent,
+        let match = TrackIntentResolver.resolveSubtitle(intent: trackIntents.effectiveSubtitleIntent,
                                                         in: subtitleTracks, audioLanguage: playingAudioLanguage)
-        noteCaptions("saved choice \(TrackIntentStore.effectiveSubtitleIntent), audio \(playingAudioLanguage ?? "und"): "
+        noteCaptions("saved choice \(trackIntents.effectiveSubtitleIntent), audio \(playingAudioLanguage ?? "und"): "
             + (match.map { describeSubtitle($0.id) } ?? "off"))
         selectSubtitleTrackWithoutSaving(id: match?.id)
     }
@@ -5772,7 +5887,7 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
             // Reset post-video trigger if rewound before the Up Next credits
             if let upNextCredits,
                time < max(0, upNextCredits.startTimeSeconds - markerPreviewTime) {
-                if hasTriggeredPostVideo { hasTriggeredPostVideo = false }
+                if hasTriggeredPostVideo || upNextDismissed { hasTriggeredPostVideo = false }
                 if upNextCollapsed { upNextCollapsed = false }
             }
 
@@ -5893,21 +6008,38 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
     /// at 0 it funnels through `skipMarker` (which marks the right skipped set
     /// per type). The pill shows a live "· N" suffix while this runs.
     private func startSkipCountdown(for marker: PlexMarker) {
+        skipCountdownMarker = marker
         skipCountdownSeconds = skipCountdownDelaySeconds
+        updateSkipCountdownHold(isScrubbing: isScrubbing)
+    }
 
+    /// Runs the countdown only while the picture is playing; a hold keeps the seconds left.
+    private func updateSkipCountdownHold(isScrubbing: Bool) {
+        guard let marker = skipCountdownMarker, skipCountdownSeconds > 0 else { return }
+        let holds = playbackState != .playing || isScrubbing
+        if isSkipCountdownHeld != holds { isSkipCountdownHeld = holds }
+        if holds {
+            skipCountdownTimer?.invalidate()
+            skipCountdownTimer = nil
+        } else if skipCountdownTimer == nil {
+            runSkipCountdown(for: marker)
+        }
+    }
+
+    private func runSkipCountdown(for marker: PlexMarker) {
         skipCountdownTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] timer in
             Task { @MainActor in
                 guard let self = self else {
                     timer.invalidate()
                     return
                 }
+                // A tick already queued when the countdown was held or cancelled.
+                guard timer.isValid, self.skipCountdownTimer === timer else { return }
 
                 self.skipCountdownSeconds -= 1
 
                 if self.skipCountdownSeconds <= 0 {
-                    timer.invalidate()
-                    self.skipCountdownTimer = nil
-                    self.skipCountdownSeconds = 0
+                    self.cancelSkipCountdownTimer()
                     await self.skipMarker(marker)
                 }
             }
@@ -5919,7 +6051,9 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
     private func cancelSkipCountdownTimer() {
         skipCountdownTimer?.invalidate()
         skipCountdownTimer = nil
+        skipCountdownMarker = nil
         skipCountdownSeconds = 0
+        if isSkipCountdownHeld { isSkipCountdownHeld = false }
     }
 
     /// Menu on the floating pill: hide it until the next marker; the controls still offer it.
@@ -6250,7 +6384,7 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
     private func triggerUpNextBeforeEndIfDue(at time: TimeInterval) -> Bool {
         guard duration > 60 else { return false }
         let triggerTime = duration - TimeInterval(autoplayCountdownSetting)
-        if time < triggerTime - 10 && hasTriggeredPostVideo {
+        if time < triggerTime - 10 && (hasTriggeredPostVideo || upNextDismissed) {
             hasTriggeredPostVideo = false
             upNextCollapsed = false
         }
@@ -6278,12 +6412,17 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
         if metadata.parentRatingKey == nil || metadata.index == nil {
             await fetchFullMetadataIfNeeded()
         }
-        let next = await fetchNextEpisode()
-        guard let next else {
-            if generation == itemGeneration { nextEpisodeMissing = true }
+        let lookup = await lookUpNextEpisode()
+        guard generation == itemGeneration else { return }
+        switch lookup {
+        case .found(let next): nextEpisode = next
+        case .endOfSeries:
+            nextEpisodeMissing = true
+            return
+        case .failed:
+            nextEpisodeResolvedEarly = false
             return
         }
-        nextEpisode = next
         Task { await preloadNextEpisode() }
         Task { await loadUpNextEpisodes() }
     }
@@ -6323,9 +6462,9 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
             sendTimeline(time: currentTime, state: "stopped", force: true)
             plexStopDelivery?.allowsReplay = true
             if firstFinish { enqueuePlexWatchedReport(force: true) }
-            await handlePlaybackEnded(reportsWatched: false)
+            await handlePlaybackEnded(reportsWatched: false, atEnd: true)
         } else {
-            await handlePlaybackEnded()
+            await handlePlaybackEnded(atEnd: true)
         }
         guard generation == itemGeneration, stops == stopCount, timeline == plexTimelineGeneration else { return }
         if postVideoState == .hidden {
@@ -6333,7 +6472,8 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
         }
     }
 
-    func handlePlaybackEnded(reportsWatched: Bool = true) async {
+    /// `atEnd`: nothing is left to play, so a failed next-episode lookup is shown rather than retried later.
+    func handlePlaybackEnded(reportsWatched: Bool = true, atEnd: Bool = false) async {
         let isEpisode = metadata.type == "episode"
         // This funnel ends ONE item, and it awaits twice before it commits any
         // state. A swap landing in either gap would otherwise write the
@@ -6372,22 +6512,38 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
 
         // Fetch next episode
         // Already resolved early (or folded Up Next): no second lookup.
-        let resolvedNext: PlexMetadata?
-        if playQueue == nil, let known = nextEpisode { resolvedNext = known } else { resolvedNext = await fetchNextEpisode() }
+        let lookup: NextEpisodeLookup
+        if playQueue == nil, let known = nextEpisode { lookup = .found(known) } else { lookup = await lookUpNextEpisode() }
         guard generation == itemGeneration, stops == stopCount, timeline == plexTimelineGeneration else { return }
-        nextEpisode = resolvedNext
 
-        // No next episode: Skip PostVideo - just let the video play through
-        guard nextEpisode != nil else {
+        switch lookup {
+        case .found(let next):
+            nextEpisodeError = nil
+            nextEpisode = next
+            postVideoState = .showingEpisodeSummary
+            startUpNext()
+        case .endOfSeries:
+            // No next episode: Skip PostVideo - just let the video play through
+            nextEpisode = nil
             nextEpisodeMissing = true
             postVideoState = .hidden
-            return
+            // The file ran out during the lookup, so `finishPlayback` has been and gone.
+            if playbackState == .ended { shouldDismiss = true }
+        case .failed:
+            nextEpisode = nil
+            // At the credits stay quiet: the end asks again.
+            guard atEnd || playbackState == .ended else {
+                postVideoState = .hidden
+                return
+            }
+            nextEpisodeError = String(localized: "Couldn't load the next episode.")
+            postVideoState = .showingEpisodeSummary
         }
+    }
 
-        postVideoState = .showingEpisodeSummary
-
-        // Start countdown and preload
-        startAutoplayCountdown()
+    /// The countdown and the preload behind a card that has its episode.
+    private func startUpNext() {
+        if !upNextDismissed { startAutoplayCountdown() }
         // Preload next episode in background for instant playback. A provider
         // episode is prepared now, so a failure shows before the countdown fires.
         Task {
@@ -6398,6 +6554,35 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
             } else {
                 await preloadNextEpisode()
             }
+        }
+    }
+
+    /// Up Next is up with no episode because the lookup failed.
+    var isNextEpisodeLookupFailed: Bool {
+        postVideoState == .showingEpisodeSummary && nextEpisode == nil && nextEpisodeError != nil
+    }
+
+    /// Try Again on that card.
+    func retryNextEpisodeLookup() async {
+        guard isNextEpisodeLookupFailed, !isRetryingNextEpisode else { return }
+        let generation = itemGeneration, stops = stopCount
+        isRetryingNextEpisode = true
+        defer { isRetryingNextEpisode = false }
+        if metadata.parentRatingKey == nil || metadata.index == nil {
+            await fetchFullMetadataIfNeeded()
+        }
+        let lookup = await lookUpNextEpisode()
+        guard generation == itemGeneration, stops == stopCount, isNextEpisodeLookupFailed else { return }
+        switch lookup {
+        case .found(let next):
+            nextEpisode = next
+            nextEpisodeError = nil
+            startUpNext()
+        case .endOfSeries:
+            nextEpisodeMissing = true
+            shouldDismiss = true
+        case .failed:
+            break
         }
     }
 
@@ -6418,8 +6603,10 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
             return
         }
 
+        let generation = itemGeneration
         do {
             let fullMetadata = try await plexMetadataLookup(serverURL, authToken, ratingKey)
+            if generation == itemGeneration { fullMetadataFetchFailed = false }
 
             // Update our metadata with the parent keys
             if metadata.parentRatingKey == nil {
@@ -6461,6 +6648,7 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
 
         } catch {
             print("🎬 [Metadata] Failed to fetch full metadata: \(error)")
+            if generation == itemGeneration { fullMetadataFetchFailed = true }
         }
     }
 
@@ -6846,27 +7034,50 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
         return result
     }
 
+    /// What a next-episode lookup found. A request that failed is not the end of the series.
+    private enum NextEpisodeLookup {
+        case found(PlexMetadata)
+        case endOfSeries
+        case failed
+
+        init(_ next: PlexMetadata?) {
+            self = next.map(NextEpisodeLookup.found) ?? .endOfSeries
+        }
+    }
+
     /// Fetch the next episode for TV shows
     func fetchNextEpisode() async -> PlexMetadata? {
+        if case .found(let next) = await lookUpNextEpisode() { return next }
+        return nil
+    }
+
+    private func lookUpNextEpisode() async -> NextEpisodeLookup {
         // A playlist plays its next entry, any type. No side effects: the swap advances.
         if let playQueue {
-            return playQueue.next.map { ProviderPlaybackMetadata.listing(item: $0.item) }
+            return NextEpisodeLookup(playQueue.next.map { ProviderPlaybackMetadata.listing(item: $0.item) })
         }
         if case .provider(let playback) = source {
-            return await providerUpNext(playback).next.map(ProviderPlaybackMetadata.listing(item:))
+            if let next = await providerUpNext(playback).next {
+                return .found(ProviderPlaybackMetadata.listing(item: next))
+            }
+            // `upNext` answers nil for a failed request too; `neighbors` tells the two apart.
+            let checked = await EpisodePicker.neighbors(of: playback.detail.item, provider: playback.provider)
+            guard let next = checked.next else { return checked.isComplete ? .endOfSeries : .failed }
+            providerEpisodeItems[next.ref.itemID] = next
+            return .found(ProviderPlaybackMetadata.listing(item: next))
         }
 
         // Check if next episode was prefetched
         // The cache holds the selected server's ratingKeys; another server's can collide.
         if let ratingKey = metadata.ratingKey, PlexAuthManager.shared.selectedServerURL == serverURL,
            let cached = PlexDataStore.shared.getCachedNextEpisode(for: ratingKey) {
-            return cached
+            return .found(cached)
         }
 
         guard let seasonKey = metadata.parentRatingKey,
               let currentIndex = metadata.index else {
             print("🎬 [PostVideo] FAILED: No season key or episode index")
-            return nil
+            return fullMetadataFetchFailed ? .failed : .endOfSeries
         }
 
         let networkManager = PlexNetworkManager.shared
@@ -6875,7 +7086,7 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
             // Get all episodes in current season
             guard let episodes = await plexSeasonChildren(seasonKey) else {
                 print("🎬 [PostVideo] Failed to fetch next episode: season request failed")
-                return nil
+                return .failed
             }
 
             // Sort episodes by index and find the next one after current
@@ -6885,13 +7096,13 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
 
             // Find episodes with index greater than current, take the first one
             if let nextEp = sortedEpisodes.first(where: { ($0.index ?? 0) > currentIndex }) {
-                return nextEp
+                return .found(nextEp)
             }
 
             // End of season - try next season
             guard let showKey = metadata.grandparentRatingKey,
                   let seasonIndex = metadata.parentIndex else {
-                return nil
+                return .endOfSeries
             }
 
             let seasons = try await networkManager.getChildren(
@@ -6907,7 +7118,7 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
 
             guard let nextSeason = sortedSeasons.first(where: { ($0.index ?? 0) > seasonIndex }),
                   let nextSeasonKey = nextSeason.ratingKey else {
-                return nil
+                return .endOfSeries
             }
 
             let nextSeasonEpisodes = try await networkManager.getChildren(
@@ -6921,14 +7132,10 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
                 .filter { $0.index != nil }
                 .sorted { ($0.index ?? 0) < ($1.index ?? 0) }
 
-            if let firstEp = sortedNextSeasonEps.first {
-                return firstEp
-            }
-
-            return nil
+            return NextEpisodeLookup(sortedNextSeasonEps.first)
         } catch {
             print("🎬 [PostVideo] Failed to fetch next episode: \(error)")
-            return nil
+            return .failed
         }
     }
 
@@ -7102,9 +7309,9 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
 
     /// Play a specific episode from the Up Next panel. Reuses the full
     /// playNextEpisode() reset path (filmstrip/replay/marker/generation reset)
-    /// by substituting the target as the resolved next episode. Note this
-    /// still marks the CURRENT episode watched — same semantics as advancing
-    /// normally, even when jumping ahead or back within the season.
+    /// by substituting the target as the resolved next episode. The CURRENT
+    /// episode stays resumable unless it had reached its end, as with a
+    /// playlist pick or a skip.
     func playEpisode(_ episode: PlexMetadata) async {
         // A playlist pick goes by position, through `playQueueEntry(at:)`.
         guard playQueue == nil, episode.ratingKey != metadata.ratingKey else { return }
@@ -7115,7 +7322,7 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
         preloadedNextStreamURL = nil
         preloadedNextStreamHeaders = [:]
         nextEpisode = episode
-        await playNextEpisode()
+        await playNextEpisode(skipped: true)
     }
 
     /// Plays the playlist entry at `index`, by position, so a repeated title still plays.
@@ -7152,21 +7359,25 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
             if metadata.parentRatingKey == nil || metadata.index == nil {
                 await fetchFullMetadataIfNeeded()
             }
-            let next = await fetchNextEpisode()
+            let lookup = await lookUpNextEpisode()
             guard generation == itemGeneration, !isSwappingItem else { return }
-            guard let next else {
+            switch lookup {
+            case .found(let next): nextEpisode = next
+            case .endOfSeries:
                 nextEpisodeMissing = true
                 return
+            case .failed:
+                showNextEpisodeError()
+                return
             }
-            nextEpisode = next
         }
         await playNextEpisode(skipped: true)
     }
 
     /// Play the next episode. `autoplayed` is the countdown running out; any
     /// other start comes from the remote and begins a new run.
-    /// `queueIndex` is a playlist jump; nil moves a playlist on by one. `skipped` is Siri's
-    /// "next episode": like a jump, it leaves an item it didn't reach the end of resumable.
+    /// `queueIndex` is a playlist jump; nil moves a playlist on by one. `skipped` is Siri's "next
+    /// episode" or a pick from Up Next: like a jump, it leaves an item it didn't reach the end of resumable.
     func playNextEpisode(autoplayed: Bool = false, queueIndex: Int? = nil, skipped: Bool = false) async {
         guard let next = nextEpisode else { return }
         if WatchTogetherCoordinator.shared.blocksLocalAdvance(self) {
@@ -7342,6 +7553,7 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
         // New episode: allow the early next-episode resolve to run again.
         nextEpisodeResolvedEarly = false
         nextEpisodeMissing = false
+        fullMetadataFetchFailed = false
         upNextEpisodesLoaded = false
 
         // Ensure next episode has required metadata for subsequent next-up detection
@@ -7422,6 +7634,11 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
     /// Back or Dismiss on Up Next. With a next episode the page folds into the pill and the
     /// credits play on; the next episode and its preload stay. Otherwise it closes.
     func closePostVideo() {
+        // Nothing is left to go back to: the episode is over and the next one never loaded.
+        if isNextEpisodeLookupFailed {
+            shouldDismiss = true
+            return
+        }
         guard postVideoState == .showingEpisodeSummary, nextEpisode != nil else {
             dismissPostVideo()
             return
@@ -7431,6 +7648,7 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
         countdownSeconds = 0
         isCountdownPaused = false
         cancelSkipCountdownTimer()
+        upNextDismissed = true
         // Before the state: the container reads it when the page leaves.
         upNextCollapsed = true
         postVideoState = .hidden

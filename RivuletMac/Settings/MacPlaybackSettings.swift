@@ -25,6 +25,7 @@ struct MacPlaybackSettingsView: View {
     @AppStorage(DolbyVisionProfile7Mode.key) private var dolbyVisionMode = DolbyVisionProfile7Mode.foldCurves
     /// Bumped on every track-intent write: `TrackIntentStore` is not observable.
     @State private var trackRevision = 0
+    @State private var showingLibraryLanguages = false
     @AppStorage(AutoplayCountdown.storageKey) private var autoplayCountdown = AutoplayCountdown.fiveSeconds.rawValue
     @AppStorage(AutoplayLimit.storageKey) private var autoplayLimit = AutoplayLimit.off.rawValue
     @AppStorage(CinemaExtras.countKey) private var cinemaTrailers = 0
@@ -142,6 +143,7 @@ struct MacPlaybackSettingsView: View {
             }
         }
         .formStyle(.grouped)
+        .sheet(isPresented: $showingLibraryLanguages) { MacLibraryLanguagesSheet() }
     }
 
     /// Same intents as the tvOS Audio & Subtitles settings, saved per Plex profile.
@@ -172,6 +174,9 @@ struct MacPlaybackSettingsView: View {
             Toggle("SDH Subtitles", isOn: trackBinding(get: { TrackIntentStore.subtitleSDH },
                                                        set: { TrackIntentStore.setSubtitles(sdh: $0) }))
                 .disabled(!subtitlesOn)
+            LabeledContent("Languages by Library") {
+                Button("Choose…") { showingLibraryLanguages = true }
+            }
         } header: {
             Text("Audio & Subtitles")
         } footer: {
@@ -195,5 +200,18 @@ struct MacPlaybackSettingsView: View {
         )) {
             ForEach(MarkerSkipMode.allCases, id: \.self) { Text($0.label).tag($0) }
         }
+    }
+}
+
+private struct MacLibraryLanguagesSheet: View {
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            LibraryLanguagesView()
+                .formStyle(.grouped)
+                .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+        }
+        .frame(width: 520, height: 560)
     }
 }

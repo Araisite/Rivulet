@@ -1090,6 +1090,15 @@ class PlexAuthManager: ObservableObject {
         if settle { await settleConnection() }
     }
 
+    /// A content request to `url` with `token` was answered: the server in use is reachable again.
+    /// An answer from another server, or from before a server or profile switch, changes nothing.
+    func noteServerAnswered(url: String, token: String?) {
+        guard !isConnected, url == selectedServerURL, token == selectedServerToken else { return }
+        DiagLog.notice(.connection, "Server answered again: \(DiagLog.describe(url: url))")
+        isConnected = true
+        connectionError = nil
+    }
+
     private func markDisconnected() {
         isConnected = false
         connectionError = String(localized: "Cannot connect to Plex server")
@@ -1162,10 +1171,14 @@ class PlexAuthManager: ObservableObject {
 
                     attempts += 1
                 } catch {
-                    if !Task.isCancelled {
-                        state = .error(message: String(localized: "Authentication check failed: \(error.localizedDescription)"))
-                        scheduleErrorDismissal()
+                    if Task.isCancelled { return }
+                    guard Self.endsPINPolling(error) else {
+                        DiagLog.error(.auth, "PIN check failed, trying again: \(DiagLog.describe(error))")
+                        attempts += 1
+                        continue
                     }
+                    state = .error(message: String(localized: "Authentication check failed: \(error.localizedDescription)"))
+                    scheduleErrorDismissal()
                     return
                 }
             }
@@ -1175,6 +1188,12 @@ class PlexAuthManager: ObservableObject {
                 scheduleErrorDismissal()
             }
         }
+    }
+
+    /// Only plex.tv refusing the PIN ends the wait. A dropped connection, a timeout or an error
+    /// page says nothing about it, and the user may already have entered the code.
+    nonisolated static func endsPINPolling(_ error: Error) -> Bool {
+        if case PlexAPIError.authenticationFailed = error { true } else { false }
     }
 
     private func handleSuccessfulAuth(token: String) async {

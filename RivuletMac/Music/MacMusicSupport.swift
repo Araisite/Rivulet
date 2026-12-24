@@ -129,7 +129,7 @@ struct MacMusicPlayMenu: View {
 
     var body: some View {
         let entry = entry
-        Button("Play", systemImage: "play.fill") { MusicActions.play { try await entry.fetchTracks() } }
+        Button(MusicText.play, systemImage: "play.fill") { MusicActions.play { try await entry.fetchTracks() } }
         Button("Shuffle", systemImage: "shuffle") { MusicActions.play({ try await entry.fetchTracks() }, shuffled: true) }
         Divider()
         Button("Play Next", systemImage: "text.insert") { MusicActions.playNext { try await entry.fetchTracks() } }

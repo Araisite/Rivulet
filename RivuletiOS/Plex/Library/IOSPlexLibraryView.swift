@@ -303,8 +303,8 @@ struct IOSLibrariesStatus: View {
     }
 }
 
-/// One library: Recommended (its own rows under a hero, like Home), Browse (every title) or
-/// Folders (as on disk). The page is remembered per library.
+/// One library: Recommended (its own rows under a hero, like Home), Browse (every title),
+/// Collections (while it has some) or Folders (as on disk). The page is remembered per library.
 struct IOSPlexLibraryView: View {
     let library: MediaLibrary
     /// Only a tab root shows the avatar; a library pushed from the Library list does not.
@@ -314,14 +314,16 @@ struct IOSPlexLibraryView: View {
     /// Same key as the tvOS library hero setting.
     @AppStorage("showLibraryHero") private var showHero = true
     @State private var rows: [MediaHub] = []
+    @State private var collections: [MediaItem] = []
 
-    enum Page: String, CaseIterable {
-        case recommended, browse, folders
+    enum Page: String {
+        case recommended, browse, collections, folders
 
         var title: String {
             switch self {
             case .recommended: String(localized: "Recommended")
             case .browse: String(localized: "Browse")
+            case .collections: String(localized: "Collections")
             case .folders: String(localized: "Folders")
             }
         }
@@ -335,7 +337,8 @@ struct IOSPlexLibraryView: View {
     }
 
     private var pages: [Page] {
-        library.offersFolders(on: browse.provider(for: library.providerID)) ? Page.allCases : [.recommended, .browse]
+        [.recommended, .browse] + (collections.isEmpty ? [] : [.collections])
+            + (library.offersFolders(on: browse.provider(for: library.providerID)) ? [.folders] : [])
     }
     private var page: Page { Page(rawValue: pageRaw).flatMap { pages.contains($0) ? $0 : nil } ?? .recommended }
     private var heroItems: [MediaItem] { page == .recommended && showHero ? HomeHero.libraryItems(rows) : [] }
@@ -346,10 +349,16 @@ struct IOSPlexLibraryView: View {
             switch page {
             case .recommended: IOSPlexLibraryRecommendedView(library: library, rows: $rows, heroItems: heroItems)
             case .browse: IOSPlexLibraryBrowseView(library: library)
+            case .collections:
+                ScrollView { IOSPlexPosterGrid(items: collections, loadMore: nil).padding(.vertical) }
             case .folders: IOSFolderListView(library: library)
             }
         }
         .iosPlexHeroChrome(hero: !heroItems.isEmpty, title: browse.labels.title(library.title, providerID: library.providerID))
+        .task(id: browse.watchStateRevision) {
+            // A failed answer keeps the last one.
+            if let found = try? await browse.provider(for: library.providerID)?.collections(in: library) { collections = found }
+        }
         .toolbar {
             // A pill beside Back naming the page; it opens the other.
             ToolbarItem(placement: .topBarLeading) {

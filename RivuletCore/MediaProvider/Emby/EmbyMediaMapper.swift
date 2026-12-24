@@ -146,7 +146,8 @@ enum EmbyMediaMapper {
             grandparentArtwork: grandparentArtwork,
             versionCount: dto.mediaSources.flatMap { $0.count > 1 ? $0.count : nil },
             genres: (dto.genres ?? []).isEmpty ? nil : dto.genres,
-            externalIDs: externalIDs(dto).nilIfEmpty
+            externalIDs: externalIDs(dto).nilIfEmpty,
+            memberCount: mediaKind == .collection ? dto.childCount : nil
         )
     }
 

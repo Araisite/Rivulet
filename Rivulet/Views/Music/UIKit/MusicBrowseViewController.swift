@@ -30,7 +30,7 @@ final class MusicBrowseViewController: UIViewController, UICollectionViewDelegat
     /// drop a remembered path, so a fresh list aims its entry instead (`aimEntry`).
     private lazy var collectionView = SidebarCollectionView(frame: .zero, collectionViewLayout: makeLayout())
     private var dataSource: UICollectionViewDiffableDataSource<Int, Item>!
-    private let playButton = MusicChrome.pill(title: String(localized: "Play"), symbol: "play.fill")
+    private let playButton = MusicChrome.pill(title: MusicText.play, symbol: "play.fill")
     private let shuffleButton = MusicChrome.pill(title: String(localized: "Shuffle"), symbol: "shuffle")
     private let filterButton = MusicChrome.pill(title: nil, symbol: "line.3.horizontal.decrease")
     private let sortButton = MusicChrome.pill(title: nil, symbol: "arrow.up.arrow.down")

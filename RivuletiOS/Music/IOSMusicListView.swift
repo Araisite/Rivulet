@@ -241,7 +241,7 @@ struct IOSMusicPlaylistMenu: View {
         ControlGroup {
             IOSMusicDownloadAction(source: tracks, playlist: playlist)
         }
-        Button("Play", systemImage: "play.fill") { MusicActions.play(tracks) }
+        Button(MusicText.play, systemImage: "play.fill") { MusicActions.play(tracks) }
         Button("Shuffle", systemImage: "shuffle") {
             MusicActions.play(playlist: playlist, loaded: [], total: nil, hasMorePages: true, shuffled: true)
         }

@@ -368,8 +368,8 @@ final class ProviderPlaybackSourceTests: XCTestCase {
         XCTAssertEqual(playing.stream.playSessionID, "ps2")
         XCTAssertEqual(vm.metadata.ratingKey, "e2")
         XCTAssertEqual(first.events, ["start", "stopped(0.0)"])
-        XCTAssertEqual(provider.markedPlayed.first, e1.ref)
-        XCTAssertFalse(provider.markedPlayed.contains(e2.ref))
+        // Picked before the credits: e1 stays resumable.
+        XCTAssertTrue(provider.markedPlayed.isEmpty)
         XCTAssertNil(vm.streamURL)
 
         // The new episode reports to its own session only.

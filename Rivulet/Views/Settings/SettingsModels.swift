@@ -57,6 +57,7 @@ enum SettingsPage: Hashable, CaseIterable {
     case skipModePicker, creditsPicker, beforeMovies, cinemaTrailersPicker
     case homeQualityPicker, awayQualityPicker
     case audioLanguagePicker, subtitleLanguagePicker
+    case libraryLanguages, libraryLanguageDetail, libraryAudioPicker, librarySubtitleModePicker, librarySubtitleLanguagePicker
     case contentFilter, contentFilterStrength, contentFilterWords
 
     var title: String {
@@ -104,8 +105,11 @@ enum SettingsPage: Hashable, CaseIterable {
         case .autoplayLimitPicker: return String(localized: "Autoplay Limit")
         case .homeQualityPicker: return String(localized: "Home Streaming")
         case .awayQualityPicker: return String(localized: "Away Streaming")
-        case .audioLanguagePicker: return String(localized: "Audio Language")
-        case .subtitleLanguagePicker: return String(localized: "Subtitle Language")
+        case .libraryLanguages: return String(localized: "Languages by Library")
+        case .libraryLanguageDetail: return SettingsContent.languageLibrary.title
+        case .librarySubtitleModePicker: return String(localized: "Subtitles")
+        case .audioLanguagePicker, .libraryAudioPicker: return String(localized: "Audio Language")
+        case .subtitleLanguagePicker, .librarySubtitleLanguagePicker: return String(localized: "Subtitle Language")
         case .contentFilter: return String(localized: "Content Filtering")
         case .contentFilterStrength: return String(localized: "Profanity")
         case .contentFilterWords: return String(localized: "Custom Words")
@@ -127,9 +131,10 @@ enum SkipInterval: Int, CaseIterable, CustomStringConvertible {
 
     /// UserDefaults key backing the Skip Length setting.
     static let storageKey = SkipLengthKeys.forward
-    /// Backs Skip Back Length; unset means "same as forward".
+    /// Backs Skip Back.
     static let backStorageKey = SkipLengthKeys.back
     static let defaultValue: SkipInterval = .thirtySeconds
+    static let backDefaultValue: SkipInterval = .tenSeconds
 
     var description: String { String(localized: "\(rawValue) seconds") }
 }

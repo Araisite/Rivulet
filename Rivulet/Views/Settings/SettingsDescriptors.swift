@@ -41,6 +41,7 @@ enum SettingsDescriptorStore {
         if id.hasPrefix("fav_") { return descriptors["liveTVFavoriteRow"] }
         if id.hasPrefix("cfw_"), id != "cfw_add" { return descriptors["customWordRow"] }
         if id.hasPrefix("sq_") { return descriptors["streamingQualityOption"] }
+        if id.hasPrefix("ll_") { return descriptors["libraryLanguages"] }
         if id.hasPrefix("al_") { return descriptors["audioLanguage"] }
         if id.hasPrefix("sl_") { return descriptors["subtitleLanguage"] }
         if id.hasPrefix("hs_") { return descriptors["heightSpeakers"] }
@@ -191,9 +192,13 @@ enum SettingsDescriptorStore {
             icon: "textformat",
             description: "Shows the title under posters."
         ),
+        "posterYears": SettingDescriptor(
+            icon: "calendar",
+            description: "Shows the release year under posters."
+        ),
         "detailRating": SettingDescriptor(
             icon: "star.leadinghalf.filled",
-            description: "Choose the one rating shown at the top of a movie or show's details. If a title doesn't have the rating you choose, Rotten Tomatoes is shown instead."
+            description: "Choose the one rating shown at the top of a movie or show's details. If a title doesn't have the rating you choose, another one is shown instead."
         ),
         "fileDetails": SettingDescriptor(
             icon: "doc.text",
@@ -218,6 +223,10 @@ enum SettingsDescriptorStore {
         "recentRows": SettingDescriptor(
             icon: "clock.arrow.trianglehead.counterclockwise.rotate.90",
             description: "Shows Recently Added and Recently Released rows in each library."
+        ),
+        "libraryCollections": SettingDescriptor(
+            icon: "rectangle.stack.badge.play",
+            description: "Lists a Plex library's collections among its titles when sorted by title."
         ),
         "personalizedRecs": SettingDescriptor(
             icon: "person.3",
@@ -279,6 +288,10 @@ enum SettingsDescriptorStore {
         "subtitleSDH": SettingDescriptor(
             icon: "ear",
             description: "Subtitles that also describe sounds and name who is speaking."
+        ),
+        "libraryLanguages": SettingDescriptor(
+            icon: "character.bubble",
+            description: "Give a Plex library its own audio and subtitle languages, such as Japanese with subtitles for anime. Default follows the Playback settings."
         ),
         "generatedSubtitles": SettingDescriptor(
             icon: "captions.bubble",
@@ -785,12 +798,13 @@ enum SettingsDescriptorStore {
         case .skipBackIntervalPicker: return ("backward.fill", .systemBlue)
         case .heightSpeakersPicker: return ("hifispeaker.2", .systemCyan)
         case .dolbyVisionPicker: return ("4k.tv", .systemIndigo)
-        case .subtitleModePicker: return ("captions.bubble", .systemYellow)
+        case .subtitleModePicker, .librarySubtitleModePicker: return ("captions.bubble", .systemYellow)
         case .autoplayLimitPicker: return ("moon.zzz", .systemPurple)
         case .homeQualityPicker: return ("house.fill", .systemBlue)
         case .awayQualityPicker: return ("antenna.radiowaves.left.and.right", .systemBlue)
-        case .audioLanguagePicker: return ("waveform", .systemCyan)
-        case .subtitleLanguagePicker: return ("captions.bubble", .systemYellow)
+        case .libraryLanguages, .libraryLanguageDetail: return ("character.bubble", .systemCyan)
+        case .audioLanguagePicker, .libraryAudioPicker: return ("waveform", .systemCyan)
+        case .subtitleLanguagePicker, .librarySubtitleLanguagePicker: return ("captions.bubble", .systemYellow)
         case .contentFilter: return ("hand.raised.fill", .systemOrange)
         case .contentFilterStrength: return ("dial.medium.fill", .systemOrange)
         case .contentFilterWords: return ("text.badge.plus", .systemOrange)

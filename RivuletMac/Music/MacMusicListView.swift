@@ -135,7 +135,7 @@ struct MacMusicListView: View {
     private var toolbar: some ToolbarContent {
         ToolbarItemGroup {
             if destination.offersPlay {
-                Button("Play", systemImage: "play.fill") { model.playAll(shuffled: false) }
+                Button(MusicText.play, systemImage: "play.fill") { model.playAll(shuffled: false) }
                     .disabled(model.entries.isEmpty)
                 Button("Shuffle", systemImage: "shuffle") { model.playAll(shuffled: true) }
                     .disabled(model.entries.isEmpty)
@@ -190,7 +190,7 @@ struct MacMusicTrackList<Header: View>: View {
         .contextMenu(forSelectionType: Int.self) { rows in
             let chosen = rows.sorted().compactMap { tracks.indices.contains($0) ? tracks[$0] : nil }
             if !chosen.isEmpty {
-                Button("Play", systemImage: "play.fill") { onPlay(rows.min() ?? 0) }
+                Button(MusicText.play, systemImage: "play.fill") { onPlay(rows.min() ?? 0) }
                 Divider()
                 Button("Play Next", systemImage: "text.insert") { MusicActions.playNext { chosen } }
                 Button("Play Last", systemImage: "text.append") { MusicActions.playAfter { chosen } }

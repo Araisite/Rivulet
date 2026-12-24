@@ -590,7 +590,7 @@ final class JellyfinProvider: MediaProvider, @unchecked Sendable {
             URLQueryItem(name: "recursive", value: "true"),
             URLQueryItem(name: "includeItemTypes", value: "BoxSet"),
             URLQueryItem(name: "sortBy", value: "SortName"),
-            Self.listFields
+            URLQueryItem(name: "fields", value: (Self.listFields.value ?? "") + ",ChildCount")
         ])
         return map(result.items)
     }

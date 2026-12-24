@@ -180,6 +180,42 @@ final class PlexProviderSeamTests: XCTestCase {
         XCTAssertEqual(network.libraryCalls.first?.collections, false)
     }
 
+    func test_items_collectionsInGridSettingLeavesThemOut() async throws {
+        let library = MediaLibrary(id: "7", providerID: "plex:test", title: "Movies", kind: .movies)
+        let saved = UserDefaults.standard.object(forKey: LibraryCollections.key)
+        defer { UserDefaults.standard.set(saved, forKey: LibraryCollections.key) }
+        for (setting, sent) in [(nil, false), (true, true), (false, false)] as [(Bool?, Bool)] {
+            UserDefaults.standard.set(setting, forKey: LibraryCollections.key)
+            let network = StubNetwork()
+            _ = try await provider(network).items(in: library, sort: .titleAsc, unwatchedOnly: false, page: Page(offset: 0, limit: 50))
+            XCTAssertEqual(network.libraryCalls.first?.collections, sent)
+        }
+    }
+
+    func test_collections_leaveOutEmptyOnes_andCarryTheirSize() async throws {
+        let network = StubNetwork()
+        var full = meta("1", type: "collection")
+        full.childCount = 12
+        var empty = meta("2", type: "collection")
+        empty.childCount = 0
+        network.libraryReply = ([full, empty], 2)
+        let library = MediaLibrary(id: "7", providerID: "plex:test", title: "Movies", kind: .movies)
+        let found = try await provider(network).collections(in: library)
+        XCTAssertEqual(found.map(\.ref.itemID), ["1"])
+        XCTAssertEqual(found.first?.kind, .collection)
+        XCTAssertEqual(found.first?.memberCount, 12)
+        XCTAssertEqual(found.first?.subtitle, String(localized: "\(12) items"))
+    }
+
+    /// `/library/metadata/<key>/children` answers nothing for a smart collection.
+    func test_members_readTheCollectionsOwnRoute() async throws {
+        let network = StubNetwork()
+        network.hubReply = ([meta("a"), meta("b")], 2)
+        let members = try await provider(network).members(of: MediaItemRef(providerID: "plex:test", itemID: "55"))
+        XCTAssertEqual(members.map(\.ref.itemID), ["a", "b"])
+        XCTAssertEqual(network.hubCalls.map(\.key), ["/library/collections/55/children"])
+    }
+
     func test_registry_hostCanTurnCollectionsOffForEveryPlexProvider() {
         let registry = MediaProviderRegistry()
         MediaProviderRegistry.plexIncludesCollections = false
@@ -208,7 +244,7 @@ final class PlexProviderSeamTests: XCTestCase {
         let library = MediaLibrary(id: "7", providerID: "plex:test", title: "Movies", kind: .movies)
         _ = try await provider(network).items(in: library, sort: .addedAtDesc, page: Page(offset: 0, limit: 50))
         XCTAssertEqual(network.libraryCalls.first?.filters.count, 0)
-        XCTAssertEqual(network.libraryCalls.first?.collections, true)
+        XCTAssertEqual(network.libraryCalls.first?.collections, false)
     }
 
     /// Highest Rated read `rating`, which an IMDb-agent library leaves empty (the score is `audienceRating`).

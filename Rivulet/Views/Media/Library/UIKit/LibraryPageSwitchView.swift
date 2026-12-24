@@ -1,20 +1,22 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2025-2026 Bain Gurley
 
-//  The switch at the top of a library: Recommended (hero and rows) or Browse (every title).
+//  The switch at the top of a library: Recommended (hero and rows), Browse (every title) or
+//  Collections, which only a library that has some offers.
 //  Keep the view exactly the capsule's size: focus occlusion is geometric.
 
 import UIKit
 
-/// Which page a library tab shows, saved per library and profile. iOS and Mac have the same two.
+/// Which page a library tab shows, saved per library and profile. iOS and Mac have the same ones.
 enum LibraryPage: String, CaseIterable {
-    case recommended, browse
+    case recommended, browse, collections
 
     // Display name; rawValue is persisted.
     var title: String {
         switch self {
         case .recommended: String(localized: "Recommended")
         case .browse: String(localized: "Browse")
+        case .collections: String(localized: "Collections")
         }
     }
 }
@@ -26,10 +28,16 @@ final class LibraryPageSwitchView: UIView {
         didSet { updateSegments() }
     }
 
-    private let segments = LibraryPage.allCases.map { Segment(page: $0) }
+    var offersCollections: Bool {
+        didSet { if offersCollections != oldValue { layoutSegments() } }
+    }
 
-    init(page: LibraryPage) {
+    private let segments = LibraryPage.allCases.map { Segment(page: $0) }
+    private let stack = UIStackView()
+
+    init(page: LibraryPage, offersCollections: Bool) {
         self.page = page
+        self.offersCollections = offersCollections
         super.init(frame: .zero)
 
         let glass = UIVisualEffectView(effect: UIGlassEffect(style: .regular))
@@ -37,7 +45,6 @@ final class LibraryPageSwitchView: UIView {
         glass.layer.cornerCurve = .continuous
         glass.clipsToBounds = true
         glass.isUserInteractionEnabled = false
-        let stack = UIStackView(arrangedSubviews: segments)
         for view in [glass, stack] as [UIView] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
@@ -54,11 +61,27 @@ final class LibraryPageSwitchView: UIView {
             segment.addAction(UIAction { [weak self, page = segment.page] _ in self?.onSelect?(page) },
                               for: .primaryActionTriggered)
         }
+        layoutSegments()
         updateSegments()
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
+
+    /// Taken out of the stack rather than hidden: a stack's zero width for a hidden view fights the
+    /// segment's own padding.
+    private func layoutSegments() {
+        for segment in segments {
+            if segment.page == .collections, !offersCollections {
+                segment.removeFromSuperview()
+            } else if segment.superview == nil {
+                stack.addArrangedSubview(segment)
+            }
+        }
+    }
+
+    /// The pages on show, in order (tests).
+    var shownPages: [LibraryPage] { stack.arrangedSubviews.compactMap { ($0 as? Segment)?.page } }
 
     private func updateSegments() {
         for segment in segments { segment.isCurrent = segment.page == page }

@@ -22,10 +22,10 @@ enum InputConfig {
     static var tapSeekSeconds: TimeInterval {
         TimeInterval(SettingsStore.int(SkipInterval.storageKey, default: SkipInterval.defaultValue.rawValue))
     }
-    /// Single-press Left skip. Follows Skip Forward until Settings → Playback →
-    /// Skip Back Length is set (#335).
+    /// Single-press Left skip: 10 seconds, as on iPhone and Mac, until Settings → Playback →
+    /// Skip Back is set (#335).
     static var tapSeekBackSeconds: TimeInterval {
-        TimeInterval(SettingsStore.int(SkipInterval.backStorageKey, default: Int(tapSeekSeconds)))
+        TimeInterval(SettingsStore.int(SkipInterval.backStorageKey, default: SkipInterval.backDefaultValue.rawValue))
     }
     /// Signed single-press skip for a direction.
     static func tapSeekDelta(forward: Bool) -> TimeInterval {

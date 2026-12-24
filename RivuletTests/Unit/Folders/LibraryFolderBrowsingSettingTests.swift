@@ -44,7 +44,7 @@ final class LibraryFolderBrowsingSettingTests: XCTestCase {
         settings.switchToUser(profileA)
         XCTAssertEqual(settings.viewMode("1"), .titles, "titles by default")
         XCTAssertEqual(settings.viewMode("1", default: .folders), .folders, "caller's default when unset")
-        for mode in [LibraryViewMode.collections, .folders, .titles] {
+        for mode in [LibraryViewMode.folders, .titles] {
             settings.setViewMode(mode, for: "1")
             XCTAssertEqual(settings.viewMode("1"), mode)
         }
@@ -53,7 +53,7 @@ final class LibraryFolderBrowsingSettingTests: XCTestCase {
 
         settings.switchToUser(profileB)
         XCTAssertEqual(settings.viewMode("1"), .titles, "per profile")
-        settings.setViewMode(.collections, for: "1")
+        settings.setViewMode(.titles, for: "1")
 
         settings.switchToUser(profileA)
         XCTAssertEqual(settings.viewMode("1"), .folders, "persists")

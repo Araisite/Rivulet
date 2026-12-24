@@ -155,6 +155,12 @@ final class ExpandedDetailContainerView: UIView {
         get { belowFoldCollection.onEpisodeMenu }
         set { belowFoldCollection.onEpisodeMenu = newValue }
     }
+    var onPosterMenu: ((MediaItem, CGRect?) -> Void)? {
+        get { belowFoldCollection.onPosterMenu }
+        set { belowFoldCollection.onPosterMenu = newValue }
+    }
+    /// The episode or poster in focus that Play/Pause starts, else nil.
+    var focusedPlayableItem: MediaItem? { belowFoldCollection.focusedPlayableItem }
     var onSelectPerson: ((MediaPerson) -> Void)? {
         get { belowFoldCollection.onSelectPerson }
         set { belowFoldCollection.onSelectPerson = newValue }

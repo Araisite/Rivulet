@@ -48,6 +48,9 @@ final class LiveTVAetherPlayerViewController: UIViewController {
     /// The programme's guide artwork and summary behind the spinner while joining.
     private let joinBackdrop = LiveJoinBackdropView()
 
+    /// The spinner over a stalled picture, once the join is over.
+    private let bufferingIndicator = PlayerBufferingIndicator()
+
     private let subtitleModel = SubtitleModel()
     private var subtitleOverlay: CaptionOverlayView?
     private var captionStyle: CaptionStyle = CaptionAppearance.current()
@@ -57,6 +60,12 @@ final class LiveTVAetherPlayerViewController: UIViewController {
     private lazy var systemCaptionsOnMute = SystemCaptionsOnMute { [weak self] in self?.updateCaptionsOnMute() }
     /// The channel the system's Closed Captions + SDH last turned captions on for.
     private var systemCaptionsChannelId: String?
+    /// The viewer's audio and subtitle picks, and whether the stream loading now still wants them.
+    private var trackChoice = LiveTrackChoice()
+    private var awaitsAudioChoice = false
+    private var awaitsSubtitleChoice = false
+    /// Captions for mute were up when the stream opened: the pick goes back once they come down.
+    private var restoresSubtitleChoiceAfterMute = false
 
     /// Last-resort AVPlayer (fallback stage 2) rendered on its own layer.
     private var lastResortPlayer: AVPlayer?
@@ -322,6 +331,7 @@ final class LiveTVAetherPlayerViewController: UIViewController {
         view.addSubview(joinBackdrop)
         loadingSpinner.onChange = { [weak self] spinning in
             guard let self else { return }
+            self.updateBufferingIndicator()
             if spinning {
                 self.joinBackdrop.show(LiveJoinBackdropContent.make(
                     program: LiveTVDataStore.shared.getCurrentProgram(for: self.channel)))
@@ -342,6 +352,12 @@ final class LiveTVAetherPlayerViewController: UIViewController {
         // rail and progress bar sit in front of it and captions slide up
         // behind the chrome rather than over it. Same z-order as VOD.
         mountSubtitleOverlay()
+        bufferingIndicator.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(bufferingIndicator)
+        NSLayoutConstraint.activate([
+            bufferingIndicator.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            bufferingIndicator.centerYAnchor.constraint(equalTo: view.centerYAnchor)
+        ])
         observeCaptionAppearance()
         setupChrome()
         bindScrubSession()
@@ -415,12 +431,29 @@ final class LiveTVAetherPlayerViewController: UIViewController {
         checkStreamChoices()
         bindAetherSubtitles(aether)
         captionsOnMute = CaptionsOnMuteLogic()
+        restoresSubtitleChoiceAfterMute = false
+        // An adopted session is already on the tracks the viewer had.
+        awaitsAudioChoice = adopted == nil
+        awaitsSubtitleChoice = adopted == nil
         aether.$subtitleTracks
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
                 self?.applySystemCaptions()
                 self?.updateCaptionsOnMute()
             }
+            .store(in: &cancellables)
+        // After the sink above, so the viewer's pick lands on top of the system's captions.
+        aether.hasPresented
+            .combineLatest(aether.$audioTracks, aether.$subtitleTracks)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] presented, audio, subtitles in
+                guard presented else { return }
+                self?.reapplyTrackChoice(audio: audio, subtitles: subtitles)
+            }
+            .store(in: &cancellables)
+        aether.$isBuffering
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.updateBufferingIndicator() }
             .store(in: &cancellables)
         bindNativeLegibleAttachment(aether)
 
@@ -479,10 +512,14 @@ final class LiveTVAetherPlayerViewController: UIViewController {
                 ) { [weak self] type, id in
                     guard let self, let aether = self.aetherPlayer else { return }
                     if type == .audible {
-                        if let id { aether.selectAudioTrack(id: id) }
+                        if let id {
+                            self.noteAudioPick(audio.first { $0.id == id }.flatMap { $0.languageCode ?? $0.language })
+                            aether.selectAudioTrack(id: id)
+                        }
                         self.updateRailContent()
                     } else {
                         if self.systemCaptionsOnMute.isActive { self.captionsOnMute.userPicked() }
+                        self.noteSubtitlePick(engineSubtitles.first { $0.id == id })
                         aether.selectSubtitleTrack(id: id)
                     }
                 }
@@ -706,6 +743,7 @@ final class LiveTVAetherPlayerViewController: UIViewController {
         nativeLegibleGroup = nil
         resetNativeLegibleState()
         subtitleModel.update(cues: [])
+        bufferingIndicator.setBuffering(false)
         aether.unbind(view: engineSurfaceView)
         // The next surface (a multiview tile) fits its picture.
         aether.fillsScreen = false
@@ -774,6 +812,7 @@ final class LiveTVAetherPlayerViewController: UIViewController {
         // Drop the outgoing channel's cues: on a switch the overlay would
         // otherwise keep painting them until the new session publishes.
         subtitleModel.update(cues: [])
+        bufferingIndicator.setBuffering(false)
         if keepingPlayer {
             // The next join loads on this engine, which skips the display
             // mode write when the format is unchanged (#419).
@@ -1296,6 +1335,7 @@ final class LiveTVAetherPlayerViewController: UIViewController {
             ) { [weak self] trackId in
                 guard let self else { return }
                 if self.systemCaptionsOnMute.isActive { self.captionsOnMute.userPicked() }
+                self.noteSubtitlePick(tracks.first { $0.id == trackId })
                 self.aetherPlayer?.selectSubtitleTrack(id: trackId)
                 self.activePanel?.dismissPanel()
             }
@@ -1329,6 +1369,8 @@ final class LiveTVAetherPlayerViewController: UIViewController {
                 onTrackId: selectedIndex ?? tracks.first?.id,
                 steppers: self.subtitleAdjustmentSteppers()
             ) { [weak self] trackId in
+                let option = trackId.flatMap { $0 < group.options.count ? group.options[$0] : nil }
+                self?.noteNativeSubtitlePick(option)
                 self?.selectNativeLegible(trackId)
                 self?.activePanel?.dismissPanel()
             }
@@ -1339,6 +1381,7 @@ final class LiveTVAetherPlayerViewController: UIViewController {
     /// Closed Captions + SDH turns captions on once per channel, as AVKit does; turning them off sticks.
     private func applySystemCaptions() {
         guard SystemMediaAccessibility.captionsAlwaysOn, systemCaptionsChannelId != channel.id,
+              trackChoice.subtitles != .off,
               let aether = aetherPlayer, !isPlayingRemoteHLSDirectly, !aether.subtitleTracks.isEmpty else { return }
         systemCaptionsChannelId = channel.id
         guard aether.currentSubtitleTrackId == nil,
@@ -1352,9 +1395,11 @@ final class LiveTVAetherPlayerViewController: UIViewController {
         guard let aether = aetherPlayer, !aether.subtitleTracks.isEmpty else { return }
         if systemCaptionsOnMute.isActive { captionsOnMute.userPicked() }
         if aether.currentSubtitleTrackId != nil {
+            noteSubtitlePick(nil)
             aether.selectSubtitleTrack(id: nil)
             railView.showNote(String(localized: "Subtitles off"))
         } else if let track = aether.subtitleTracks.first(where: { !$0.isForced }) ?? aether.subtitleTracks.first {
+            noteSubtitlePick(track)
             aether.selectSubtitleTrack(id: track.id)
             railView.showNote(String(localized: "Subtitles on"))
         }
@@ -1370,7 +1415,11 @@ final class LiveTVAetherPlayerViewController: UIViewController {
                 selectedTrackId: aether.currentAudioTrackId,
                 syncing: aether
             ) { [weak self] trackId in
-                if let trackId { self?.aetherPlayer?.selectAudioTrack(id: trackId) }
+                if let trackId, let self {
+                    let track = self.aetherPlayer?.audioTracks.first { $0.id == trackId }
+                    self.noteAudioPick(track.flatMap { $0.languageCode ?? $0.language })
+                    self.aetherPlayer?.selectAudioTrack(id: trackId)
+                }
                 self?.activePanel?.dismissPanel()
                 self?.updateRailContent()
             }
@@ -1400,6 +1449,7 @@ final class LiveTVAetherPlayerViewController: UIViewController {
                 selectedTrackId: selectedIndex
             ) { [weak self] trackId in
                 if let trackId, trackId < group.options.count {
+                    self?.noteAudioPick(Self.language(of: group.options[trackId]))
                     item.select(group.options[trackId], in: group)
                 }
                 self?.activePanel?.dismissPanel()
@@ -1407,6 +1457,105 @@ final class LiveTVAetherPlayerViewController: UIViewController {
             }
             self.presentPanel(content: list, width: 520)
         }
+    }
+
+    // MARK: - Track picks kept across streams
+
+    private func noteAudioPick(_ language: String?) {
+        awaitsAudioChoice = false
+        trackChoice.pickAudio(language: language)
+    }
+
+    /// nil is Off.
+    private func noteSubtitlePick(_ track: MediaTrack?) {
+        awaitsSubtitleChoice = false
+        restoresSubtitleChoiceAfterMute = false
+        if let track {
+            trackChoice.pickSubtitles(language: track.languageCode ?? track.language,
+                                      forced: track.isForced, hearingImpaired: track.isHearingImpaired)
+        } else {
+            trackChoice.pickSubtitlesOff()
+        }
+    }
+
+    private func noteNativeSubtitlePick(_ option: AVMediaSelectionOption?) {
+        awaitsSubtitleChoice = false
+        if let option {
+            trackChoice.pickSubtitles(language: Self.language(of: option),
+                                      forced: option.hasMediaCharacteristic(.containsOnlyForcedSubtitles))
+        } else {
+            trackChoice.pickSubtitlesOff()
+        }
+    }
+
+    private static func language(of option: AVMediaSelectionOption) -> String? {
+        option.locale?.language.languageCode?.identifier
+    }
+
+    /// Puts the viewer's picks on a new stream, once, when its picture and tracks are up.
+    private func reapplyTrackChoice(audio: [MediaTrack], subtitles: [MediaTrack]) {
+        guard let aether = aetherPlayer, awaitsAudioChoice || awaitsSubtitleChoice else { return }
+        // The bypass's tracks are AVPlayer's; selecting an engine one there moves rendering to it.
+        if isNativeHLSRoute, aether.currentAVPlayer?.currentItem == nil { return }
+        if isPlayingRemoteHLSDirectly { reapplyNativeTrackChoice(aether); return }
+        if awaitsAudioChoice, !audio.isEmpty {
+            awaitsAudioChoice = false
+            if let id = trackChoice.audioTrackId(in: audio, current: aether.currentAudioTrackId) {
+                aether.selectAudioTrack(id: id)
+                updateRailContent()
+            }
+        }
+        guard awaitsSubtitleChoice, !subtitles.isEmpty else { return }
+        awaitsSubtitleChoice = false
+        guard let selection = trackChoice.subtitleSelection(in: subtitles) else { return }
+        if captionsOnMute.shown != nil {
+            restoresSubtitleChoiceAfterMute = true
+            return
+        }
+        aether.selectSubtitleTrack(id: selection)
+        // Still muted with the pick off: the system's captions get their turn, after the change lands.
+        if systemCaptionsOnMute.isActive {
+            DispatchQueue.main.async { [weak self] in self?.updateCaptionsOnMute() }
+        }
+    }
+
+    private func reapplyNativeTrackChoice(_ aether: AetherPlayer) {
+        let audio = awaitsAudioChoice ? trackChoice.audioLanguage : nil
+        let subtitles = awaitsSubtitleChoice ? trackChoice.subtitles : nil
+        awaitsAudioChoice = false
+        awaitsSubtitleChoice = false
+        guard audio != nil || subtitles != nil, let item = aether.currentAVPlayer?.currentItem else { return }
+        Task { @MainActor [weak self] in
+            if let audio, let group = try? await item.asset.loadMediaSelectionGroup(for: .audible),
+               let option = group.options.first(where: { TrackLanguage.matches(Self.language(of: $0), audio) }) {
+                let current = item.currentMediaSelection.selectedMediaOption(in: group)
+                if !TrackLanguage.matches(current.flatMap(Self.language(of:)), audio) {
+                    item.select(option, in: group)
+                    self?.updateRailContent()
+                }
+            }
+            guard let subtitles, let group = try? await item.asset.loadMediaSelectionGroup(for: .legible),
+                  let self, self.aetherPlayer?.currentAVPlayer?.currentItem === item else { return }
+            self.nativeLegibleGroup = group
+            switch subtitles {
+            case .off:
+                self.selectNativeLegible(nil)
+            case let .language(language, forced, _):
+                let matches = group.options.indices.filter {
+                    TrackLanguage.matches(Self.language(of: group.options[$0]), language)
+                }
+                if let index = matches.first(where: {
+                    group.options[$0].hasMediaCharacteristic(.containsOnlyForcedSubtitles) == forced
+                }) ?? matches.first {
+                    self.selectNativeLegible(index)
+                }
+            }
+        }
+    }
+
+    private func updateBufferingIndicator() {
+        // The join has its own spinner.
+        bufferingIndicator.setBuffering(!loadingSpinner.isAnimating && aetherPlayer?.isBuffering == true)
     }
 
     // MARK: - Dispatcharr streams (#369)
@@ -2447,6 +2596,7 @@ final class LiveTVAetherPlayerViewController: UIViewController {
     private func endJoin(notice: String?) async {
         guard let notice else { dismissPlayer(); return }
         loadingSpinner.stopAnimating()
+        bufferingIndicator.setBuffering(false)
         noticeView.show(notice, for: 5)
         try? await Task.sleep(for: .seconds(5))
         if !Task.isCancelled { dismissPlayer() }
@@ -2532,6 +2682,8 @@ final class LiveTVAetherPlayerViewController: UIViewController {
                 let retryURL = Self.forcingDirectStream(freshURL)
                 do {
                     aetherPlayer?.stop()
+                    awaitsAudioChoice = true
+                    awaitsSubtitleChoice = true
                     try await aetherPlayer?.loadLive(url: retryURL,
                                                      headers: LiveTVClientIdentity.streamHeaders(for: channel),
                                                      forceEngineDemux: true)
@@ -2664,7 +2816,13 @@ final class LiveTVAetherPlayerViewController: UIViewController {
                 aether.selectSubtitleTrack(id: id)
             }
         } else if let restore = captionsOnMute.deactivate(currentTrackId: aether.currentSubtitleTrackId) {
-            aether.selectSubtitleTrack(id: restore)
+            if restoresSubtitleChoiceAfterMute,
+               let selection = trackChoice.subtitleSelection(in: aether.subtitleTracks) {
+                aether.selectSubtitleTrack(id: selection)
+            } else {
+                aether.selectSubtitleTrack(id: restore)
+            }
+            restoresSubtitleChoiceAfterMute = false
         }
     }
 

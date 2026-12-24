@@ -33,6 +33,19 @@ final class SourceBadgeView: UIView {
         }
     }
 
+    /// A symbol before the text, for a badge the number alone would not explain.
+    func set(symbol: String, text: String, accessibilityLabel spoken: String) {
+        self.text = text
+        let line = NSMutableAttributedString()
+        if let image = UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(font: label.font)) {
+            line.append(NSAttributedString(attachment: NSTextAttachment(image: image.withTintColor(label.textColor))))
+            line.append(NSAttributedString(string: " "))
+        }
+        line.append(NSAttributedString(string: text))
+        label.attributedText = line
+        accessibilityLabel = spoken
+    }
+
     init(style: Style) {
         super.init(frame: .zero)
         isHidden = true

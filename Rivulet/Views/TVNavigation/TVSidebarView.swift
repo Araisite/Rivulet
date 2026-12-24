@@ -937,36 +937,22 @@ struct TVSidebarView: View {
     /// Present player for a deep link from Top Shelf
     private func presentPlayerForDeepLink(_ metadata: PlexMetadata, mediaID: String? = nil,
                                           startOffset: TimeInterval? = nil) {
-        Task {
-            let (artImage, thumbImage) = await getPlayerImages(for: metadata)
-
-            await MainActor.run {
-                let viewModel = UniversalPlayerViewModel(
-                    metadata: metadata,
-                    serverURL: authManager.selectedServerURL ?? "",
-                    authToken: authManager.selectedServerToken ?? "",
-                    startOffset: startOffset ?? metadata.viewOffset.map { Double($0) / 1000.0 },
-                    loadingArtImage: artImage,
-                    loadingThumbImage: thumbImage,
-                    preferredMediaID: mediaID
-                )
-                presentReplacingStack { rootVC in
-                    PlayerPresenter.present(viewModel: viewModel, from: rootVC)
-                }
+        Task { @MainActor in
+            let serverURL = authManager.selectedServerURL ?? ""
+            let token = authManager.selectedServerToken ?? ""
+            let viewModel = UniversalPlayerViewModel(
+                metadata: metadata,
+                serverURL: serverURL,
+                authToken: token,
+                startOffset: startOffset ?? metadata.viewOffset.map { Double($0) / 1000.0 },
+                preferredMediaID: mediaID
+            )
+            PlayerLoadingImages(for: metadata.heroBackdropRequest(serverURL: serverURL, authToken: token))
+                .deliver(to: viewModel)
+            presentReplacingStack { rootVC in
+                PlayerPresenter.present(viewModel: viewModel, from: rootVC)
             }
         }
-    }
-
-    /// Get art and poster images for the player loading screen (from cache or fetch)
-    private func getPlayerImages(for metadata: PlexMetadata) async -> (UIImage?, UIImage?) {
-        guard let serverURL = authManager.selectedServerURL,
-              let token = authManager.selectedServerToken else { return (nil, nil) }
-
-        let request = metadata.heroBackdropRequest(
-            serverURL: serverURL,
-            authToken: token
-        )
-        return await HeroBackdropResolver.shared.playerLoadingImages(for: request)
     }
 
     // MARK: - What's New

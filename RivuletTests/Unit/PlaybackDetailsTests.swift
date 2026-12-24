@@ -68,7 +68,7 @@ final class PlaybackDetailsTests: XCTestCase {
         FILE
           Name: Movie.mkv
           Container: MKV
-          Size: 50 GB
+          Size: 46.6 GiB
           Duration: 2:00:00
         """)
     }
@@ -91,7 +91,7 @@ final class PlaybackDetailsTests: XCTestCase {
         FILE
           Name: Movie.mkv
           Container: MKV
-          Size: 50 GB
+          Size: 46.6 GiB
           Duration: 2:00:00
         """)
     }
@@ -117,7 +117,7 @@ final class PlaybackDetailsTests: XCTestCase {
         FILE
           Name: Movie.mkv
           Container: MKV
-          Size: 50 GB
+          Size: 46.6 GiB
           Duration: 2:00:00
         """)
     }
@@ -139,7 +139,7 @@ final class PlaybackDetailsTests: XCTestCase {
         FILE
           Name: Movie.mkv
           Container: MKV
-          Size: 50 GB
+          Size: 46.6 GiB
           Duration: 2:00:00
         """)
     }

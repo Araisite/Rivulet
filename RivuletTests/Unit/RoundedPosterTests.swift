@@ -56,6 +56,14 @@ final class RoundedPosterTests: XCTestCase {
         XCTAssertEqual(Double(blended[3]), 128, accuracy: 2)
     }
 
+    /// Prepared posters keep 64 MB on a 2 GB Apple TV and grow with the box, up to a cap.
+    func test_cacheLimit_scalesWithMemory() {
+        XCTAssertEqual(RoundedPoster.cacheLimit(physicalMemory: 2 << 30), 64 << 20)
+        XCTAssertEqual(RoundedPoster.cacheLimit(physicalMemory: 3 << 30), 96 << 20)
+        XCTAssertEqual(RoundedPoster.cacheLimit(physicalMemory: 4 << 30), 128 << 20)
+        XCTAssertEqual(RoundedPoster.cacheLimit(physicalMemory: 16 << 30), 192 << 20)
+    }
+
     /// A poster with transparency must be 8 bits a channel. A wide-colour Apple TV renders 16-bit
     /// float by default, and TVPosterView's shadow check reads past the end of such an image
     /// (SIGSEGV in vImage, 1.3.1). The simulator's default is 8-bit, so this pins the format.

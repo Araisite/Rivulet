@@ -159,6 +159,8 @@ Standing exceptions:
 - The watchlist is Plex only: Jellyfin and Emby have none (`supportsWatchlist`).
 - Delete is offered on an episode in a show or season page's episode list, which animates it out. A detail page never deletes its own title (an episode's page included): it would be left showing what it deleted.
 - The pause screen is tvOS only: iOS and the Mac app keep their controls up while paused, as the system player does.
+- Languages by Library (`TrackIntents`) is Plex only: a Jellyfin or Emby item doesn't say which library it is in.
+- Collections in Grid (`LibraryCollections`) is tvOS and Plex only, and off by default: no other grid lists collections among its titles. Every app has the Collections page.
 - CarPlay and Apple HomeView are iPhone only, and video only: Apple allows one CarPlay category per app, so music is not offered there.
 - Start from Beginning on Live TV is Plex only: Jellyfin, Emby and IPTV have no recorder session to join.
 - Year in Review on Jellyfin and Emby needs the Playback Reporting plugin (`PlaybackReporting`)
@@ -1016,8 +1018,11 @@ which never names a backend.
 
 ### Library pages (tvOS)
 
-A video library has the two pages iOS and Mac have, `LibraryPage`: Recommended (hero, rows, then the
-grid) and Browse (header and grid alone), saved per library and profile. `LibraryPageSwitchView` picks
+A video library has the pages iOS and Mac have, `LibraryPage`: Recommended (hero, rows, then the
+grid), Browse (header and grid alone) and, while the library has any, Collections (the same grid holding
+`collections(in:)`), saved per library and profile. Browse lists titles only unless Collections in Grid is on,
+and a collection's poster always wears its count (`PosterCell.setCollection`). A collection's titles come from
+`members(of:)`, never `children(of:)`, which is empty for a smart collection on Plex. `LibraryPageSwitchView` picks
 one from the sidebar pill's band; it shows only at the top of the page, and `pageSwitchGuide` carries Up
 and Down between it and the content. Browse is one long grid, so its first row counts as the top
 (`topRowCount`): Menu from a later row returns there, and Menu from there opens the sidebar.

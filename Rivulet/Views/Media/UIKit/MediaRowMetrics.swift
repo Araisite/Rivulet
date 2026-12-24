@@ -178,8 +178,22 @@ enum MediaRowMetrics {
     static var showsPosterTitles: Bool {
         (UserDefaults.standard.object(forKey: posterTitlesKey) as? Bool) ?? posterTitlesDefault
     }
-    /// Extra row height for the title line, 0 while the setting is off.
-    static var posterCaptionSpace: CGFloat { showsPosterTitles ? posterCaptionHeight : 0 }
+    /// Settings → Appearance → Year Under Posters: a line of its own, under the title when both show.
+    static let posterYearsKey = "showPosterYears"
+    static let posterYearsDefault = true
+    static var showsPosterYears: Bool {
+        (UserDefaults.standard.object(forKey: posterYearsKey) as? Bool) ?? posterYearsDefault
+    }
+    /// The year line's height below a title.
+    static let posterYearHeight: CGFloat = 28
+    /// Extra row height for the lines under a poster, 0 while both settings are off.
+    static var posterCaptionSpace: CGFloat { posterCaptionSpace(titles: showsPosterTitles, years: showsPosterYears) }
+    static func posterCaptionSpace(titles: Bool, years: Bool) -> CGFloat {
+        guard titles || years else { return 0 }
+        return posterCaptionHeight + (titles && years ? posterYearHeight : 0)
+    }
+    /// The same for Continue Watching cards, which name the title only.
+    static var cardCaptionSpace: CGFloat { showsPosterTitles ? posterCaptionHeight : 0 }
 
     /// Library poster grid: artwork top to the next row's artwork top (Apple's 55 between 390-tall tiles).
     static var posterGridPitch: CGFloat { poster.art.height + 55 }

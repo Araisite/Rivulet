@@ -1,6 +1,46 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%lld" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%lld"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%lld"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%lld"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%lld"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%lld"
+          }
+        }
+      }
+    },
     "%lld albums" : {
       "localizations" : {
         "de" : {
@@ -1033,6 +1073,12 @@
             "value" : "%lld Std."
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%lld h"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1067,6 +1113,12 @@
             "value" : "%1$lld hr %2$lld min"
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$lld h %2$lld min"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1093,6 +1145,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld Min."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%lld min"
           }
         },
         "ru" : {
@@ -1163,6 +1221,12 @@
             "value" : "Alben"
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Albums"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1179,6 +1243,166 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "專輯"
+          }
+        }
+      }
+    },
+    "All Albums" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Alle Alben"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Όλα τα άλμπουμ"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Tous les albums"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Все альбомы"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "所有专辑"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "所有專輯"
+          }
+        }
+      }
+    },
+    "All Artists" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Alle Künstler:innen"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Όλοι οι καλλιτέχνες"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Tous les artistes"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Все исполнители"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "所有艺人"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "所有藝人"
+          }
+        }
+      }
+    },
+    "All Playlists" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Alle Playlists"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Όλες οι λίστες αναπαραγωγής"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Toutes les playlists"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Все плейлисты"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "所有播放列表"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "所有播放清單"
+          }
+        }
+      }
+    },
+    "All Songs" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Alle Titel"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Όλα τα τραγούδια"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Tous les morceaux"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Все песни"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "所有歌曲"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "所有歌曲"
           }
         }
       }
@@ -1499,6 +1723,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "音訊輸出"
+          }
+        }
+      }
+    },
+    "Autoplay" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Autoplay"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Αυτόματη αναπαραγωγή"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Lecture automatique"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Автовоспроизведение"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "自动播放"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "自動播放"
           }
         }
       }
@@ -1863,6 +2127,46 @@
         }
       }
     },
+    "Collections" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sammlungen"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Συλλογές"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Collections"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Коллекции"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "合集"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "系列收藏"
+          }
+        }
+      }
+    },
     "Color" : {
       "localizations" : {
         "de" : {
@@ -1943,12 +2247,58 @@
         }
       }
     },
+    "Couldn't Load Collection" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sammlung konnte nicht geladen werden"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Δεν ήταν δυνατή η φόρτωση της συλλογής"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de charger la collection"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось загрузить коллекцию"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法载入合集"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法載入合輯"
+          }
+        }
+      }
+    },
     "Couldn't Load Discover" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Entdecken konnte nicht geladen werden"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Impossible de charger Découvrir"
           }
         },
         "ru" : {
@@ -1967,6 +2317,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法載入「探索」"
+          }
+        }
+      }
+    },
+    "Couldn't Load Watchlist" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Watchlist konnte nicht geladen werden"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Δεν ήταν δυνατή η φόρτωση της λίστας παρακολούθησης"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Impossible de charger la liste de suivi"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Не удалось загрузить список просмотра"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "无法载入观看列表"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "無法載入觀看清單"
           }
         }
       }
@@ -2007,6 +2397,126 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法傳送診斷資訊"
+          }
+        }
+      }
+    },
+    "Countdown" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Countdown"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Αντίστροφη μέτρηση"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Compte à rebours"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Обратный отсчёт"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "倒计时"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "倒數"
+          }
+        }
+      }
+    },
+    "Countdown is how long Up Next waits before the next episode starts. Limit stops autoplay after that many episodes in a row." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Der Countdown bestimmt, wie lange „Als Nächstes“ wartet, bevor die nächste Folge startet. Das Limit stoppt die automatische Wiedergabe nach so vielen Folgen hintereinander."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Η αντίστροφη μέτρηση ορίζει πόσο περιμένει το «Επόμενο» πριν ξεκινήσει το επόμενο επεισόδιο. Το όριο σταματά την αυτόματη αναπαραγωγή μετά από τόσα συνεχόμενα επεισόδια."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Compte à rebours est le temps d’attente de À suivre avant le démarrage de l’épisode suivant. Limite arrête la lecture automatique après ce nombre d’épisodes d’affilée."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Обратный отсчёт задаёт время до запуска новой серии. Ограничение останавливает автозапуск после указанного числа серий подряд."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "倒计时决定“接下来播放”在下一集开始前等待多久。上限决定连续播放多少集后停止自动播放。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "倒數計時決定「接下來播放」在下一集開始前等待多久。上限決定連續播放多少集後停止自動播放。"
+          }
+        }
+      }
+    },
+    "Crossfade" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Überblenden"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Σταδιακή μετάβαση"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Fondu enchaîné"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Кроссфейд"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "交叉渐入渐出"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "交叉淡化"
           }
         }
       }
@@ -2087,6 +2597,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已解碼"
+          }
+        }
+      }
+    },
+    "Default follows the Playback settings. A track you pick in the player also changes its library's choice here." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "„Standard“ folgt den Wiedergabe-Einstellungen. Eine im Player gewählte Spur ändert auch die Auswahl ihrer Mediathek hier."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Η «Προεπιλογή» ακολουθεί τις ρυθμίσεις αναπαραγωγής. Ένα κομμάτι που επιλέγεις στον player αλλάζει και την επιλογή της βιβλιοθήκης του εδώ."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "« Par défaut » suit les réglages de lecture. Une piste choisie dans le lecteur change aussi le choix de sa bibliothèque ici."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "«По умолчанию» следует настройкам воспроизведения. Дорожка, выбранная в плеере, меняет и выбор её медиатеки здесь."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "“默认”沿用播放设置。在播放器中选择的音轨或字幕也会更改其资料库在此处的选择。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "「預設」沿用播放設定。在播放器中選擇的音軌或字幕也會更改其資料庫在此處的選擇。"
           }
         }
       }
@@ -2299,6 +2849,12 @@
             "value" : "Entdecken"
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Découvrir"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2315,6 +2871,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "探索"
+          }
+        }
+      }
+    },
+    "Dolby Vision" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Dolby Vision"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Dolby Vision"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Dolby Vision"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Dolby Vision"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Dolby Vision"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Dolby Vision"
           }
         }
       }
@@ -2407,6 +3003,12 @@
             "value" : "Zwei Ebenen"
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Double couche"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2433,6 +3035,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Zwei Ebenen (FEL)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Double couche (FEL)"
           }
         },
         "ru" : {
@@ -2609,12 +3217,58 @@
         }
       }
     },
+    "Fade out the end of one song as the next fades in. Short songs use a shorter transition." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Blendet das Ende eines Titels aus, während der nächste eingeblendet wird. Kurze Titel erhalten einen kürzeren Übergang."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Το τέλος ενός τραγουδιού σβήνει καθώς ακούγεται σταδιακά το επόμενο. Τα σύντομα τραγούδια έχουν συντομότερη μετάβαση."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "La fin d’un morceau s’estompe pendant que le suivant monte. Les morceaux courts ont une transition plus courte."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Конец одной песни затихает, пока нарастает следующая. У коротких песен переход короче."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "一首歌曲结尾淡出时，下一首淡入。较短的歌曲使用较短的过渡。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "一首歌曲結尾淡出時，下一首淡入。較短的歌曲使用較短的轉場。"
+          }
+        }
+      }
+    },
     "Favorite Albums" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lieblingsalben"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Albums favoris"
           }
         },
         "ru" : {
@@ -2645,6 +3299,12 @@
             "value" : "FEL-Kurven"
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Courbes FEL"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2667,6 +3327,12 @@
     },
     "FEL Curves adds the enhancement layer's brightness to Profile 7, Standard plays it as Profile 8.1, and HDR10 plays its HDR10 base layer." : {
       "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Courbes FEL ajoute la luminosité de la couche d’amélioration au Profile 7, Standard le lit en Profile 8.1 et HDR10 lit sa couche de base HDR10."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2949,6 +3615,126 @@
         }
       }
     },
+    "Go to Album" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Zum Album"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Μετάβαση στο άλμπουμ"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Aller à l’album"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Перейти к альбому"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "前往专辑"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "前往專輯"
+          }
+        }
+      }
+    },
+    "Go to Artist" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Zum:zur Künstler:in"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Μετάβαση στον καλλιτέχνη"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Aller à l’artiste"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Перейти к исполнителю"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "前往艺人"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "前往藝人"
+          }
+        }
+      }
+    },
+    "Grid" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Raster"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Πλέγμα"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Grille"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Сетка"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "网格"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "格狀"
+          }
+        }
+      }
+    },
     "HDR10 Base Layer" : {
       "localizations" : {
         "de" : {
@@ -2989,6 +3775,166 @@
         }
       }
     },
+    "History" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Verlauf"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Ιστορικό"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Historique"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "История"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "历史记录"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "歷史記錄"
+          }
+        }
+      }
+    },
+    "Index" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Index"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Ευρετήριο"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Index"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Указатель"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "索引"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "索引"
+          }
+        }
+      }
+    },
+    "Languages by Library" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sprachen je Mediathek"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Γλώσσες ανά βιβλιοθήκη"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Langues par bibliothèque"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Языки по медиатекам"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "各资料库的语言"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "各資料庫的語言"
+          }
+        }
+      }
+    },
+    "Least Played First" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Am seltensten gespielte zuerst"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Λιγότερο συχνά πρώτα"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Les moins écoutés d’abord"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Сначала редко прослушиваемые"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "播放最少优先"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "播放最少優先"
+          }
+        }
+      }
+    },
     "Leave a Tip" : {
       "localizations" : {
         "de" : {
@@ -3025,6 +3971,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "小額贊助"
+          }
+        }
+      }
+    },
+    "Limit" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Limit"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Όριο"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Limite"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Ограничение"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "限制"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "上限"
+          }
+        }
+      }
+    },
+    "List" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Liste"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Λίστα"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Liste"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Список"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "列表"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "列表"
           }
         }
       }
@@ -3177,6 +4203,166 @@
         }
       }
     },
+    "More for %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mehr zu %@"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Περισσότερα για: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Plus d’options pour %@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Ещё для «%@»"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "“%@”的更多选项"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "「%@」的更多選項"
+          }
+        }
+      }
+    },
+    "Most Played" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Am häufigsten gespielt"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Με τις περισσότερες αναπαραγωγές"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Les plus écoutés"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Часто прослушиваемые"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "播放最多"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "播放最多"
+          }
+        }
+      }
+    },
+    "Most Played First" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Am häufigsten gespielte zuerst"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Πιο συχνά πρώτα"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Les plus écoutés d’abord"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Сначала часто прослушиваемые"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "播放最多优先"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "播放最多優先"
+          }
+        }
+      }
+    },
+    "Movies and shows you add to your Plex Watchlist show here." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Filme und Serien, die du zu deiner Plex-Watchlist hinzufügst, erscheinen hier."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Οι ταινίες και οι σειρές που προσθέτεις στη λίστα παρακολούθησης του Plex εμφανίζονται εδώ."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Les films et séries ajoutés à votre liste de suivi Plex apparaissent ici."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Здесь появляются фильмы и сериалы, добавленные в список просмотра Plex."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "添加到 Plex 观看列表的电影和剧集会显示在这里。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "加入 Plex 觀看清單的電影和影集會顯示在這裡。"
+          }
+        }
+      }
+    },
     "Muxed" : {
       "localizations" : {
         "de" : {
@@ -3265,6 +4451,12 @@
             "value" : "Keine Favoriten entsprechen diesem Filter."
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Aucun favori ne correspond à ce filtre."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3281,6 +4473,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "沒有符合此篩選條件的我的最愛。"
+          }
+        }
+      }
+    },
+    "No History" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Kein Verlauf"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Δεν υπάρχει ιστορικό"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Aucun historique"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "История пуста"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "没有历史记录"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "沒有歷史記錄"
+          }
+        }
+      }
+    },
+    "No Watchlist Titles" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Keine Titel in der Watchlist"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Δεν υπάρχουν τίτλοι στη λίστα παρακολούθησης"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Aucun titre dans la liste de suivi"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "В списке просмотра нет названий"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "观看列表中没有内容"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "觀看清單中沒有內容"
           }
         }
       }
@@ -3315,6 +4587,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "歷史上的今天"
+          }
+        }
+      }
+    },
+    "One" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Einen"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Ένα"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Un"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Один"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "单曲"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "單曲"
+          }
+        }
+      }
+    },
+    "Other Channels" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Weitere Sender"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Άλλα κανάλια"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Autres chaînes"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Другие каналы"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "其他频道"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "其他頻道"
           }
         }
       }
@@ -3389,6 +4741,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "畫面"
+          }
+        }
+      }
+    },
+    "Play Last" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Zuletzt wiedergeben"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Αναπαραγωγή τελευταίου"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Lire en dernier"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Играть последним"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "最后播放"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "最後播放"
+          }
+        }
+      }
+    },
+    "Playback Position" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Wiedergabeposition"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Θέση αναπαραγωγής"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Position de lecture"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Позиция воспроизведения"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "播放位置"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "播放位置"
           }
         }
       }
@@ -3473,12 +4905,98 @@
         }
       }
     },
+    "Playing Next" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Als Nächstes"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Ακολουθούν"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "À suivre"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Далее"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "接下来播放"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "接下來播放"
+          }
+        }
+      }
+    },
+    "Plays a show's theme song quietly on its details." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Spielt die Titelmusik einer Serie leise auf ihrer Detailseite."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Παίζει χαμηλόφωνα το μουσικό θέμα της σειράς στη σελίδα της."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Joue doucement le générique d’une série sur sa fiche."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Тихо проигрывает музыкальную тему сериала на его странице."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "在剧集详情页轻声播放主题曲。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "在影集詳細資訊頁面輕聲播放主題曲。"
+          }
+        }
+      }
+    },
     "Plays surround soundtracks as stereo with the subwoofer channel mixed into left and right, for 2.1 speakers on a stereo connection." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Spielt Surround-Ton als Stereo ab und mischt den Subwoofer-Kanal in links und rechts, für 2.1-Lautsprecher an einem Stereoanschluss."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Lit les pistes surround en stéréo, avec le canal du caisson de basses mixé à gauche et à droite, pour des enceintes 2.1 branchées en stéréo."
           }
         },
         "ru" : {
@@ -3629,6 +5147,12 @@
             "value" : "Profil-7-Modus"
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mode Profile 7"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3729,12 +5253,58 @@
         }
       }
     },
+    "Recently Played" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Zuletzt gespielt"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Παίχτηκαν πρόσφατα"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Écoutés récemment"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Недавно прослушанные"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "最近播放"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "最近播放"
+          }
+        }
+      }
+    },
     "Recording in Progress" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aufnahme läuft"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Enregistrement en cours"
           }
         },
         "ru" : {
@@ -3873,6 +5443,86 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "搜尋%@"
+          }
+        }
+      }
+    },
+    "Search Albums" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Alben durchsuchen"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Αναζήτηση άλμπουμ"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Rechercher des albums"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Поиск альбомов"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "搜索专辑"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "搜尋專輯"
+          }
+        }
+      }
+    },
+    "Second Tab" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Zweiter Tab"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Δεύτερη καρτέλα"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Deuxième onglet"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Вторая вкладка"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "第二个标签页"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "第二個標籤頁"
           }
         }
       }
@@ -4077,6 +5727,46 @@
         }
       }
     },
+    "Show Artwork" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Artwork anzeigen"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Εμφάνιση εξωφύλλου"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Afficher l’illustration"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Показать обложку"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "显示插图"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "顯示插圖"
+          }
+        }
+      }
+    },
     "Shows bars in Now Playing that move with the music. Surround and Dolby Atmos songs have none." : {
       "localizations" : {
         "de" : {
@@ -4225,6 +5915,46 @@
         }
       }
     },
+    "Song Transitions" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Titelübergänge"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Μεταβάσεις τραγουδιών"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Transitions entre les morceaux"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Переходы между песнями"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "歌曲过渡"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "歌曲轉場"
+          }
+        }
+      }
+    },
     "Songs" : {
       "localizations" : {
         "de" : {
@@ -4273,6 +6003,12 @@
             "value" : "Standard"
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Standard"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4301,6 +6037,12 @@
             "value" : "Von vorne beginnen"
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Regarder depuis le début"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4327,6 +6069,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Stereo mit Subwoofer"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Stéréo avec caisson de basses"
           }
         },
         "ru" : {
@@ -4545,6 +6293,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "謝謝"
+          }
+        }
+      }
+    },
+    "The guide address returned no XMLTV data" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Die Programmführer-Adresse hat keine XMLTV-Daten geliefert"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Η διεύθυνση του οδηγού δεν επέστρεψε δεδομένα XMLTV"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "L’adresse du guide n’a renvoyé aucune donnée XMLTV"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Адрес телепрограммы не вернул данные XMLTV"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "节目指南地址未返回 XMLTV 数据"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "節目表位址未傳回 XMLTV 資料"
           }
         }
       }
@@ -5183,6 +6971,126 @@
         }
       }
     },
+    "The tab next to Home: Discover, your Watchlist, or any of your libraries." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Der Tab neben der Startseite: Entdecken, deine Watchlist oder eine deiner Mediatheken."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Η καρτέλα δίπλα στην Αρχική: Ανακάλυψη, η λίστα παρακολούθησης ή μια βιβλιοθήκη σου."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "L’onglet à côté d’Accueil : Découvrir, votre liste de suivi ou l’une de vos bibliothèques."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Вкладка рядом с «Главной»: «Обзор», список просмотра или любая из ваших медиатек."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "“首页”旁的标签页：发现、观看列表或任一资料库。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "「首頁」旁的標籤頁：探索、觀看清單或任一資料庫。"
+          }
+        }
+      }
+    },
+    "Theme Music" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Titelmusik"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Μουσικό θέμα"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Musique du générique"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Музыкальная тема"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "主题音乐"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "主題音樂"
+          }
+        }
+      }
+    },
+    "This Copy" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Diese Kopie"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Αυτό το αντίγραφο"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Cette copie"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Эта копия"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "此副本"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "此副本"
+          }
+        }
+      }
+    },
     "Throughput" : {
       "localizations" : {
         "de" : {
@@ -5299,6 +7207,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已傳輸"
+          }
+        }
+      }
+    },
+    "Undefined Language" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sprache nicht festgelegt"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Μη καθορισμένη γλώσσα"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Langue non définie"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Неизвестный язык"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "未指定语言"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "未指定語言"
+          }
+        }
+      }
+    },
+    "Undo Favorite" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "„Favorit“ widerrufen"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Αναίρεση αγαπημένου"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Annuler le favori"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Удалить из избранного"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "撤销收藏"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "復原收藏"
           }
         }
       }
@@ -5647,6 +7635,12 @@
             "value" : "Live ansehen"
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Regarder en direct"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5673,6 +7667,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nur gesehene"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Vus uniquement"
           }
         },
         "ru" : {
@@ -5710,10 +7710,16 @@
             "value" : "%@ left"
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ a quitté la salle"
+          }
+        },
         "ru" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ осталось"
+            "state" : "needs_review",
+            "value" : "%@ отключился"
           }
         },
         "zh-Hans" : {
@@ -6683,6 +8689,12 @@
             "value" : "%@ ist beigetreten"
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ a rejoint la salle"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6711,10 +8723,22 @@
             "value" : "Noch %@"
           }
         },
+        "el" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Απομένουν %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Il reste %@"
+          }
+        },
         "ru" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ отключился"
+            "state" : "needs_review",
+            "value" : "Осталось %@"
           }
         },
         "zh-Hans" : {
@@ -6785,6 +8809,12 @@
             "value" : "%@ hat pausiert"
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ a mis en pause"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6813,6 +8843,12 @@
             "value" : "%@ hat die Wiedergabe gestartet"
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ a lancé la lecture"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6839,6 +8875,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ hat gespult"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ s’est déplacé dans la vidéo"
           }
         },
         "ru" : {
@@ -7911,6 +9953,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "+30 Leben"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "+30 vies"
           }
         },
         "ru" : {
@@ -9813,6 +11861,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Puffert"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mise en mémoire tampon"
           }
         },
         "ru" : {
@@ -11853,6 +13907,12 @@
             "value" : "Beitritt nicht möglich"
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Impossible de rejoindre"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -12445,6 +14505,12 @@
             "value" : "Diesem Raum konnte nicht beigetreten werden."
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Impossible de rejoindre cette salle."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -12471,6 +14537,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Watch Together ist nicht erreichbar. Prüfe deine Verbindung und versuche es erneut."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Impossible de joindre Regarder ensemble. Vérifiez votre connexion et réessayez."
           }
         },
         "ru" : {
@@ -12619,6 +14691,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Der Raum konnte nicht gestartet werden."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Impossible de créer une salle."
           }
         },
         "ru" : {
@@ -13729,6 +15807,12 @@
             "value" : "Andere Version"
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Version différente"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -14075,6 +16159,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hat diesen Titel nicht"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "N’a pas ce titre"
           }
         },
         "ru" : {
@@ -14951,6 +17041,12 @@
             "value" : "Jede Person streamt von ihrem eigenen Server. Um einen Raum zu starten, wähle im Player „Watch Together“."
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Chaque personne lit depuis son propre serveur. Pour créer une salle, utilisez le bouton Regarder ensemble dans le lecteur."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -15217,6 +17313,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Gib den Code vom Host ein."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Saisissez le code de la personne qui a créé la salle."
           }
         },
         "ru" : {
@@ -15553,6 +17655,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Folge %lld"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Épisode %lld"
           }
         },
         "ru" : {
@@ -17027,6 +19135,12 @@
             "value" : "Erhalte einen Code zum Teilen. Die Wiedergabe bleibt hier pausiert, bis jemand sie startet."
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Obtenez un code à partager. La lecture reste en pause ici jusqu’à ce que quelqu’un la lance."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -17551,6 +19665,12 @@
             "value" : "Gerade dabei"
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Présents"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -17737,6 +19857,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Host • %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Hôte • %@"
           }
         },
         "ru" : {
@@ -18521,6 +20647,12 @@
             "value" : "Beitreten"
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Rejoindre"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -18547,6 +20679,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Einem Raum beitreten"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Rejoindre une salle"
           }
         },
         "ru" : {
@@ -18883,6 +21021,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Raum verlassen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Quitter la salle"
           }
         },
         "ru" : {
@@ -19287,6 +21431,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Laden"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Chargement"
           }
         },
         "ru" : {
@@ -20893,6 +23043,12 @@
             "value" : "Kein Raum hat diesen Code. Ein Raum endet, sobald alle ihn verlassen haben."
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Aucune salle n’a ce code. Une salle se ferme quand tout le monde l’a quittée."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -20919,6 +23075,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Keiner deiner Server hat „%@“."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Aucun de vos serveurs n’a %@."
           }
         },
         "ru" : {
@@ -21101,6 +23263,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nicht in deiner Mediathek"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Absent de votre bibliothèque"
           }
         },
         "ru" : {
@@ -21877,6 +24045,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nur der Host kann die Wiedergabe steuern."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Seul l’hôte peut contrôler la lecture."
           }
         },
         "ru" : {
@@ -22829,6 +25003,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Trotzdem abspielen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Lire quand même"
           }
         },
         "ru" : {
@@ -24625,6 +26805,12 @@
             "value" : "Bereit"
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Prêt"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -24925,6 +27111,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Verbindung zu Watch Together wird wiederhergestellt …"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Reconnexion à Regarder ensemble…"
           }
         },
         "ru" : {
@@ -26389,6 +28581,12 @@
             "value" : "Raumcode"
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Code de la salle"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -26415,6 +28613,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Raumcodes bestehen aus 6 Buchstaben und Ziffern."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Un code de salle comporte 6 lettres et chiffres."
           }
         },
         "ru" : {
@@ -27205,6 +29409,12 @@
             "value" : "Saisonale Überraschungen auf der Startseite, wie der Jahresrückblick im Dezember."
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Des surprises de saison sur l’accueil, comme le bilan de l’année en décembre."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -27545,6 +29755,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Code teilen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Partager le code"
           }
         },
         "ru" : {
@@ -28471,6 +30687,12 @@
             "value" : "Diesmal aussetzen"
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Passer mon tour"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -29127,6 +31349,12 @@
             "value" : "Raum starten"
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Créer une salle"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -29193,6 +31421,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wird gestartet …"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Démarrage…"
           }
         },
         "ru" : {
@@ -29301,6 +31535,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bleiben"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Rester"
           }
         },
         "ru" : {
@@ -30497,6 +32737,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dieser Raum ist voll oder gesperrt."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Cette salle est pleine ou verrouillée."
           }
         },
         "ru" : {
@@ -34079,6 +36325,12 @@
             "value" : "Watch Together"
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Regarder ensemble"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34105,6 +36357,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Watch Together wurde beendet"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Regarder ensemble est terminé"
           }
         },
         "ru" : {
@@ -35099,6 +37357,12 @@
             }
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Votre version dure %lld secondes de plus que celle de la salle : elle risque d’être décalée."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -35137,6 +37401,12 @@
                 }
               }
             }
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Votre version dure %lld secondes de moins que celle de la salle : elle risque d’être décalée."
           }
         },
         "ru" : {
@@ -37449,6 +39719,12 @@
             "value" : "Ordner konnte nicht geladen werden"
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Impossible de charger le dossier"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -37475,6 +39751,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Leerer Ordner"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Dossier vide"
           }
         },
         "ru" : {
@@ -37504,6 +39786,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@er"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Années %@"
           }
         },
         "ru" : {
@@ -37564,6 +39852,24 @@
             }
           }
         },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld épisode non vu"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld épisodes non vus"
+                }
+              }
+            }
+          }
+        },
         "ru" : {
           "variations" : {
             "plural" : {
@@ -37616,6 +39922,12 @@
             "value" : "Programm wird geladen"
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Chargement du guide"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -37642,6 +39954,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sender werden geladen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Chargement des chaînes"
           }
         },
         "ru" : {
@@ -37672,6 +39990,12 @@
             "value" : "Wird verarbeitet …"
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Traitement…"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -37698,6 +40022,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Programm aktualisieren"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Actualiser le guide"
           }
         },
         "ru" : {
@@ -37728,6 +40058,12 @@
             "value" : "Füge einen weiteren Benutzer dieses Servers hinzu, etwa für ein Kind, um hier zwischen den Benutzern zu wechseln. Jeder Benutzer hat sein eigenes „Weiter ansehen“, eigene Gesehen-Markierungen und Favoriten."
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Ajoutez un autre utilisateur de ce serveur, par exemple celui d’un enfant, pour changer d’utilisateur ici. Chacun a ses propres titres à reprendre, titres vus et favoris."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -37754,6 +40090,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Benutzer hinzufügen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Ajouter un utilisateur"
           }
         },
         "ru" : {
@@ -37784,6 +40126,12 @@
             "value" : "Gib den Benutzernamen ein."
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Saisissez le nom d’utilisateur."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -37810,6 +40158,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Öffne auf einem Gerät, das als hinzuzufügender Benutzer bei %@ angemeldet ist, die Einstellungen, wähle Quick Connect und gib diesen Code ein."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sur un appareil connecté à %@ avec l’utilisateur à ajouter, ouvrez les réglages, choisissez Quick Connect et saisissez ce code."
           }
         },
         "ru" : {
@@ -37840,6 +40194,12 @@
             "value" : "Benutzer"
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Utilisateurs"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -37866,6 +40226,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Benutzer konnte nicht gewechselt werden"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Impossible de changer d’utilisateur"
           }
         },
         "ru" : {
@@ -37896,6 +40262,12 @@
             "value" : "Die Anmeldung von %@ ist abgelaufen. Entferne diesen Benutzer und füge ihn erneut hinzu."
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "La connexion de %@ a expiré. Retirez cet utilisateur, puis ajoutez-le à nouveau."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -37922,6 +40294,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Der Server ist nicht erreichbar. Prüfe die Verbindung und versuche es erneut."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Impossible de joindre le serveur. Vérifiez la connexion et réessayez."
           }
         },
         "ru" : {
@@ -37952,6 +40330,12 @@
             "value" : "Wechsel zu %@ nicht möglich."
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Impossible de passer à %@."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -37978,6 +40362,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Zurück"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Précédent"
           }
         },
         "ru" : {
@@ -38008,6 +40398,12 @@
             "value" : "Songtext"
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Paroles"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -38034,6 +40430,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wiederholen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Répéter"
           }
         },
         "ru" : {
@@ -38064,6 +40466,12 @@
             "value" : "%lld Titel, %lld Min."
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$lld morceaux, %2$lld minutes"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -38090,6 +40498,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Disc %lld"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Disque %lld"
           }
         },
         "ru" : {
@@ -38120,6 +40534,12 @@
             "value" : "Kein Songtext"
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Aucune parole"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -38146,6 +40566,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Keine weiteren Titel"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Rien à suivre"
           }
         },
         "ru" : {
@@ -38176,6 +40602,12 @@
             "value" : "Lautstärke angleichen"
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Égalisation du volume"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -38202,6 +40634,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Spielt jeden Titel gleich laut ab, mit den Pegeln, die dein Plex- oder Jellyfin-Server gemessen hat. Jellyfin misst sie, sobald der LUFS-Scan seiner Musikmediathek aktiviert ist. Emby misst keine."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Lit tous les morceaux au même volume, selon les mesures de Plex ou Jellyfin (analyse LUFS à activer dans Jellyfin). Emby n’en fournit pas."
           }
         },
         "ru" : {
@@ -38232,6 +40670,12 @@
             "value" : "Ähnliche Künstler:innen"
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Artistes similaires"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -38258,6 +40702,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Als Nächstes wiedergeben"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Lire ensuite"
           }
         },
         "ru" : {
@@ -38288,6 +40738,12 @@
             "value" : "Danach wiedergeben"
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Lire après"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -38314,6 +40770,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hier ist nichts"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Rien ici"
           }
         },
         "ru" : {
@@ -38344,6 +40806,12 @@
             "value" : "Musik konnte nicht geladen werden"
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Impossible de charger la musique"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -38372,6 +40840,12 @@
             "value" : "Genres"
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Genres"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -38388,6 +40862,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "類型"
+          }
+        }
+      }
+    },
+    "music.play" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wiedergeben"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Αναπαραγωγή"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Play"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Lecture"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Воспроизвести"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "播放"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "播放"
           }
         }
       }

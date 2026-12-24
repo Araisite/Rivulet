@@ -31,9 +31,11 @@ struct ContentView: View {
 
     /// Caps how long the splash waits for the hero backdrop once the content is
     /// ready, so a slow image/network can't hold the splash up. Cancelled if the
-    /// hero reports ready first. The 15s safety timeout below is the backstop.
+    /// hero reports ready first. Home holds its own rows for the picture under the
+    /// same cap (`updateHeroWait`), so with Plex the content is not ready before it
+    /// ends. The 15s safety timeout below is the backstop.
     @State private var heroCapTask: Task<Void, Never>?
-    private let heroWaitCap: Duration = .milliseconds(3500)
+    private let heroWaitCap = PlexHomeViewController.heroWaitCap
 
     var body: some View {
         TVSidebarView()

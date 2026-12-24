@@ -101,6 +101,8 @@ private struct IOSPlexDestinations: ViewModifier {
     private func detail(_ item: MediaItem, sourceID: String) -> some View {
         if let album = item.musicAlbum {
             IOSAlbumPage(album: album)
+        } else if item.kind == .collection {
+            IOSCollectionPage(collection: item).iosPlexActionHost()
         } else if let namespace {
             IOSPlexDetailView(item: item)
                 .iosPlexActionHost()

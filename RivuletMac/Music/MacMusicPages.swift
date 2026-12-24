@@ -11,7 +11,7 @@ private struct MacMusicPlayButtons: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Button(action: play) { Label("Play", systemImage: "play.fill").frame(minWidth: 70) }
+            Button(action: play) { Label(MusicText.play, systemImage: "play.fill").frame(minWidth: 70) }
                 .buttonStyle(.borderedProminent)
             Button(action: shuffle) { Label("Shuffle", systemImage: "shuffle").frame(minWidth: 70) }
                 .buttonStyle(.bordered)

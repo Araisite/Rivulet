@@ -315,11 +315,16 @@ enum PlayerInfoFormat {
         }
     }
 
-    nonisolated static func fileSize(_ bytes: Int64) -> String {
-        let formatter = ByteCountFormatter()
-        formatter.allowedUnits = [.useGB, .useMB, .useKB]
-        formatter.countStyle = .file
-        return formatter.string(fromByteCount: bytes)
+    /// A media file's size in binary units, "42.2 GiB", so it matches Radarr and release listings.
+    nonisolated static func fileSize(_ bytes: Int64) -> String { fileSize(bytes, locale: .current) }
+
+    nonisolated static func fileSize(_ bytes: Int64, locale: Locale) -> String {
+        let unit: UnitInformationStorage = bytes >= 1 << 30 ? .gibibytes : bytes >= 1 << 20 ? .mebibytes : .kibibytes
+        let formatter = MeasurementFormatter()
+        formatter.locale = locale
+        formatter.unitOptions = .providedUnit
+        formatter.numberFormatter.maximumFractionDigits = 1
+        return formatter.string(from: Measurement(value: Double(bytes), unit: UnitInformationStorage.bytes).converted(to: unit))
     }
 
     nonisolated static func duration(_ milliseconds: Int) -> String {

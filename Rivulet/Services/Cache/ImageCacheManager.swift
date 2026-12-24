@@ -131,6 +131,7 @@ actor ImageCacheManager: NSObject {
             forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: .main
         ) { [memoryCache] _ in
             memoryCache.removeAllObjects()
+            RoundedPoster.purgeMemory()
             MainActor.assumeIsolated {
                 ContinueWatchingCell.purgeMemory()
                 LiveCardCell.purgeMemory()

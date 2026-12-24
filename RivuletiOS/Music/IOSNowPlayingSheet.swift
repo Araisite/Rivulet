@@ -135,7 +135,7 @@ struct IOSNowPlayingSheet: View {
                 }
             }
             .frame(width: 64, height: 64)
-            .accessibilityLabel(now.isPlaying ? String(localized: "Pause") : String(localized: "Play"))
+            .accessibilityLabel(now.isPlaying ? String(localized: "Pause") : MusicText.play)
             Spacer()
             Button { MusicQueue.shared.skipToNext() } label: {
                 Image(systemName: "forward.fill").frame(width: 60, height: 60)

@@ -31,7 +31,17 @@ final class VersionPickerTests: XCTestCase {
         let label = VersionPicker.labels(for: [source("a", res: "4k", height: 2160,
                                                       range: .dolbyVision(profile: 8))])[0]
         XCTAssertTrue(label.hasPrefix("4K · DV · HEVC · AAC 5.1 · "), label)
-        XCTAssertTrue(label.hasSuffix("GB"), label)
+        XCTAssertTrue(label.hasSuffix("GiB"), label)
+    }
+
+    func test_fileSize_isBinaryLikeRadarr() {
+        func size(_ bytes: Int64, _ locale: String = "en_US") -> String {
+            PlayerInfoFormat.fileSize(bytes, locale: Locale(identifier: locale)).replacing("\u{00A0}", with: " ").replacing("\u{202F}", with: " ")
+        }
+        XCTAssertEqual(size(45_300_000_000), "42.2 GiB")
+        XCTAssertEqual(size(45_300_000_000, "fr_FR"), "42,2 GiB")
+        XCTAssertEqual(size(954_900_000), "910.7 MiB")
+        XCTAssertEqual(size(1 << 30), "1 GiB")
     }
 
     func test_label_leadsWithAVersionName() {

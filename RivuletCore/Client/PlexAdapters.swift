@@ -98,11 +98,12 @@ extension MediaLibrary {
 extension MediaItem {
     var displayTitle: String { title.isEmpty ? String(localized: "Untitled") : title }
 
-    /// One-line supporting text: episode coordinates and show for an episode, year for everything else.
+    /// One-line supporting text: episode coordinates and show for an episode, a collection's size, year for everything else.
     var subtitle: String? {
         if kind == .episode {
             return [episodeCode, seriesTitle].compactMap { $0 }.joined(separator: " · ")
         }
+        if kind == .collection { return memberCount.map { String(localized: "\($0) items") } }
         return year.map(String.init)
     }
 

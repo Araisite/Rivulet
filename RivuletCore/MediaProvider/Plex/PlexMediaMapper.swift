@@ -296,7 +296,8 @@ enum PlexMediaMapper {
             editionTitle: meta.editionTitle,
             genres: genres(meta),
             externalIDs: listExternalIDs(meta),
-            libraryID: meta.librarySectionID.map(String.init)
+            libraryID: meta.librarySectionID.map(String.init),
+            memberCount: mediaKind == .collection ? meta.childCount : nil
         )
     }
 

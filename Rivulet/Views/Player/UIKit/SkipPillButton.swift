@@ -37,6 +37,7 @@ final class SkipPillButton: UIButton {
     private let fillView = UIView()
     private var fillWidthConstraint: NSLayoutConstraint?
     private(set) var isFillRunning = false
+    private var isFillHeld = false
     /// Bumped on every begin/cancel so a stale animation completion (which
     /// fires AFTER a new sweep has started) can't clear `isFillRunning` out
     /// from under the running one.
@@ -92,15 +93,16 @@ final class SkipPillButton: UIButton {
         // the title and visibility in the same pass, and a not-yet-laid-out
         // pill would otherwise measure zero and sweep invisibly.
         layoutIfNeeded()
-        let target = max(bounds.width, 1)
-
         isFillRunning = true
-        fillGeneration += 1
-        let generation = fillGeneration
-
         fillWidthConstraint?.constant = 0
         effectView.contentView.layoutIfNeeded()
-        fillWidthConstraint?.constant = target
+        sweepFill(duration: duration)
+    }
+
+    private func sweepFill(duration: TimeInterval) {
+        fillGeneration += 1
+        let generation = fillGeneration
+        fillWidthConstraint?.constant = max(bounds.width, 1)
         UIView.animate(withDuration: duration, delay: 0, options: [.curveLinear]) {
             self.effectView.contentView.layoutIfNeeded()
         } completion: { [weak self] finished in
@@ -109,10 +111,30 @@ final class SkipPillButton: UIButton {
         }
     }
 
+    /// Freezes the sweep where it is; `resumeFill` goes on from there.
+    func holdFill() {
+        guard isFillRunning, !isFillHeld else { return }
+        isFillHeld = true
+        fillGeneration += 1
+        // What is on screen: the model is already the full width.
+        let width = fillView.layer.presentation()?.bounds.width ?? 0
+        fillView.layer.removeAllAnimations()
+        fillWidthConstraint?.constant = width
+        effectView.contentView.layoutIfNeeded()
+    }
+
+    /// Sweeps what is left of the pill over the countdown's remaining seconds.
+    func resumeFill(duration: TimeInterval) {
+        guard isFillRunning, isFillHeld else { return }
+        isFillHeld = false
+        sweepFill(duration: duration)
+    }
+
     /// Stops and clears the sweep (countdown cancelled or fired).
     func cancelFill() {
         guard isFillRunning else { return }
         isFillRunning = false
+        isFillHeld = false
         fillGeneration += 1
         fillView.layer.removeAllAnimations()
         fillWidthConstraint?.constant = 0

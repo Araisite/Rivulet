@@ -2,7 +2,7 @@
 // Copyright (C) 2025-2026 Bain Gurley
 
 //  The library grid's header: title and item count on the left, Search, Shuffle and the Sort, Filter
-//  and View (Titles, Collections, Folders) menu buttons on the right. Only the buttons take focus.
+//  and View (Titles, Folders) menu buttons on the right. Only the buttons take focus.
 //  Up from the grid reaches them from every column; Down from a row above, only from over them.
 
 import UIKit
@@ -28,13 +28,12 @@ extension SortOption {
 
 /// How a library tab shows its contents, saved per library and profile.
 enum LibraryViewMode: String {
-    case titles, collections, folders
+    case titles, folders
 
     // Display name; rawValue is persisted.
     var title: String {
         switch self {
         case .titles: String(localized: "Titles")
-        case .collections: String(localized: "Collections")
         case .folders: String(localized: "Folders")
         }
     }
@@ -42,7 +41,6 @@ enum LibraryViewMode: String {
     var symbol: String {
         switch self {
         case .titles: "square.grid.2x2"
-        case .collections: "square.stack"
         case .folders: "folder"
         }
     }
@@ -315,7 +313,7 @@ final class MediaLibrarySortControl: UICollectionViewCell {
         return b
     }()
 
-    /// The View menu: Titles, Collections, Folders.
+    /// The View menu: Titles, Folders.
     private let viewButton: SortButton = {
         let b = SortButton()
         b.translatesAutoresizingMaskIntoConstraints = false
@@ -351,9 +349,14 @@ final class MediaLibrarySortControl: UICollectionViewCell {
     /// Focus is in a row under the header. Up from a column left of the buttons then lands on Sort
     /// instead of passing the header by. Off otherwise, or Left from the first button would meet the guide.
     var isFocusBeneath = false {
-        didSet { leadingGuide.isEnabled = isFocusBeneath }
+        didSet { updateLeadingGuide() }
     }
     private let leadingGuide = UIFocusGuide()
+
+    /// Off with no button to send focus to (the Collections page).
+    private func updateLeadingGuide() {
+        leadingGuide.isEnabled = isFocusBeneath && buttons.contains { !$0.isHidden }
+    }
 
     // MARK: - Init
 
@@ -424,26 +427,26 @@ final class MediaLibrarySortControl: UICollectionViewCell {
 
     // MARK: - Configure
 
-    /// In Collections the count reads "N collections" and the sort, filter and shuffle
-    /// buttons hide, which also takes them out of the focus graph.
+    /// On the Collections page the count reads "N collections" and every button hides, which also
+    /// takes them out of the focus graph.
     /// A nil count (the request failed) leaves the line blank, a space so the header keeps its height.
     func configure(title: String, count: Int?, sortName: String, sortMenu: UIMenu,
-                   view: LibraryViewMode, viewMenu: UIMenu?, filterMenu: UIMenu? = nil, filterSummary: String? = nil,
+                   showsCollections: Bool, viewMenu: UIMenu?, filterMenu: UIMenu? = nil, filterSummary: String? = nil,
                    leadsPage: Bool = false, onShuffle: (() -> Void)? = nil,
                    search: String? = nil, onSearch: (() -> Void)? = nil, onClearSearch: (() -> Void)? = nil) {
         titleLabel.text = title
         countLabel.text = count.map {
-            view == .collections ? String(localized: "\($0) collections") : String(localized: "\($0) items")
+            showsCollections ? String(localized: "\($0) collections") : String(localized: "\($0) items")
         } ?? " "
         sortButton.configure(sortName: sortName)
         sortButton.menu = sortMenu
         sortButton.showsMenuAsPrimaryAction = true
-        sortButton.isHidden = view == .collections
+        sortButton.isHidden = showsCollections
         filterButton.configure(sortName: filterSummary ?? String(localized: "Filter"),
                                symbol: "line.3.horizontal.decrease", menu: filterMenu)
         self.onShuffle = onShuffle
         shuffleButton.isHidden = sortButton.isHidden || onShuffle == nil
-        viewButton.configure(view: view, menu: viewMenu)
+        viewButton.configure(view: .titles, menu: showsCollections ? nil : viewMenu)
         self.onSearch = onSearch
         searchButton.configure(sortName: search ?? String(localized: "Search"), symbol: "magnifyingglass")
         searchButton.menu = search == nil ? nil : UIMenu(children: [
@@ -454,6 +457,7 @@ final class MediaLibrarySortControl: UICollectionViewCell {
         searchButton.isHidden = sortButton.isHidden || onSearch == nil
         self.leadsPage = leadsPage
         layoutButtonRow()
+        updateLeadingGuide()
     }
 
     // MARK: - Focus

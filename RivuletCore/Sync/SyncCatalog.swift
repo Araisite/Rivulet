@@ -33,11 +33,11 @@ nonisolated enum SyncCatalog {
 
     static let exactKeys: Set<String> = [
         // Home and Library
-        "showHomeHero", "homeHeroContent", "showLibraryHero", "showLibraryRecentRows",
+        "showHomeHero", "homeHeroContent", "showLibraryHero", "showLibraryRecentRows", LibraryCollections.key,
         "showLibraryRecommendations", "enablePersonalizedRecommendations", "showDiscoverTab", "showWatchlistTab", "showFavoritesTab", "showWatchTogetherTab",
         // Playback
         "autoplayLimit", "autoplayCountdown", "atTheCredits", "promptResumeOrRestart",
-        "continueWatchingInstantResume", "pauseScreen", "hidePlaybackControlsOnStart", "themeMusic", "skipPreviewCarousel", "showPosterTitles", "useIntroDB", "cinemaTrailersCount", "playMoviePreRolls",
+        "continueWatchingInstantResume", "pauseScreen", "hidePlaybackControlsOnStart", "themeMusic", "skipPreviewCarousel", "showPosterTitles", "showPosterYears", "useIntroDB", "cinemaTrailersCount", "playMoviePreRolls",
         "detailRatingSource", "fileDetailsStyle", Spoilers.key, "generatedSubtitlesFallback",
         "showSkipIntro", "showSkipRecap", "showSkipAds",
         "autoSkipIntro", "autoSkipRecap", "autoSkipAds",
@@ -78,7 +78,7 @@ nonisolated enum SyncCatalog {
         if exactKeys.contains(key) { return true }
         if profileFamilies.contains(where: { key.hasPrefix($0 + "_user_") || key.hasPrefix($0 + "_provider_") })
             || profileFamilies.contains(key) { return true }
-        for prefix in ["mediaLibrarySort.", "photoLibraryQuery."] where key.hasPrefix(prefix) { return key.count > prefix.count }
+        for prefix in ["mediaLibrarySort.", "photoLibraryQuery.", "trackIntent.library."] where key.hasPrefix(prefix) { return key.count > prefix.count }
         // contentFilter.<category>.enabled
         if key.hasPrefix("contentFilter."), key.hasSuffix(".enabled") {
             let middle = key.dropFirst("contentFilter.".count).dropLast(".enabled".count)

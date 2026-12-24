@@ -25,4 +25,22 @@ final class HomeContinueWatchingCarryOverTests: XCTestCase {
     func test_continueWatching_hiddenRowIsNotCarried() {
         XCTAssertFalse(PlexDataStore.carriesOverContinueWatching(hasFetched: false, isHidden: true))
     }
+
+    // MARK: Library rows at launch
+
+    private func row(_ id: String, library: String?, isContinueWatching: Bool = false) -> CachedHomeHub {
+        CachedHomeHub(id: id, title: id, isContinueWatching: isContinueWatching, hubKey: nil,
+                      hubIdentifier: id, totalSize: nil, items: [], libraryKey: library)
+    }
+
+    /// Continue Watching is fetched before the library list: its answer must not take the cached rows off Home.
+    func test_libraryRows_stayWhileTheLibrariesAreUnknown() {
+        let rail = [row("cw", library: nil, isContinueWatching: true), row("movies", library: "1"), row("shows", library: "2")]
+        XCTAssertEqual(PlexDataStore.cachedLibraryRows(rail, pinnedLibraries: nil).map(\.id), ["movies", "shows"])
+    }
+
+    func test_libraryRows_leaveWithTheirLibrary() {
+        let rail = [row("movies", library: "1"), row("shows", library: "2"), row("old", library: nil)]
+        XCTAssertEqual(PlexDataStore.cachedLibraryRows(rail, pinnedLibraries: ["2"]).map(\.id), ["shows", "old"])
+    }
 }

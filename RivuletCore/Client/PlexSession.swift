@@ -328,9 +328,17 @@ final class PlexSession: ObservableObject {
            let key = VersionRanking.select(version, in: media).media.first?.Part?.first?.key,
            let probeURL = Self.directPlayURL(serverURL: serverURL, token: token, partKey: key) {
             // Detached: the probe's read loop must not run on the main actor.
-            let kbps = await ThroughputProbe.measure(
-                url: probeURL, data: { try await PlexNetworkManager.shared.openEndedData(for: $0, delegate: $1) })
-            measurement = (kbps, Date())
+            // Before the probe: the network can change while it runs.
+            let cacheKey = ThroughputCache.Key(serverURL: serverURL)
+            if let cacheKey, let known = ThroughputCache.shared.reading(for: cacheKey) {
+                measurement = (known.kbps, known.at)
+            } else {
+                let kbps = await ThroughputProbe.measure(
+                    url: probeURL, data: { try await PlexNetworkManager.shared.openEndedData(for: $0, delegate: $1) })
+                let now = Date()
+                measurement = (kbps, now)
+                if let cacheKey, let kbps { ThroughputCache.shared.store((kbps: kbps, at: now), for: cacheKey) }
+            }
         }
         let cap = forced.map { $0.step?.kbps } ?? QualityDecision.capKbps(
             setting: quality, measuredKbps: measurement?.kbps, isRelay: isRelay)
@@ -508,6 +516,11 @@ nonisolated struct PlexPlaybackRequest: Identifiable, Sendable {
     var freshMeasurement: (kbps: Int?, at: Date)? {
         guard let measuredAt, Date().timeIntervalSince(measuredAt) < 600 else { return nil }
         return (measuredKbps, measuredAt)
+    }
+
+    /// The languages this title plays by: its library's own, else the profile's.
+    @MainActor var trackIntents: TrackIntents {
+        providerPlayback.map(TrackIntents.init(playback:)) ?? TrackIntents(item: item, providerID: downloadProviderID)
     }
 }
 

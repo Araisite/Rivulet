@@ -518,7 +518,11 @@ enum TrackIntentStore {
         return defaults.data(forKey: profileKey(base)) ?? defaults.data(forKey: base)
     }
 
-    private static func store(_ value: (some Encodable)?, _ base: String) {
+    static func stored<Value: Decodable>(_ base: String) -> Value? {
+        storedData(base).flatMap { try? JSONDecoder().decode(Value.self, from: $0) }
+    }
+
+    static func store(_ value: (some Encodable)?, _ base: String) {
         migrateLegacyIfNeeded()
         let key = profileKey(base)
         if let value {
@@ -535,13 +539,13 @@ enum TrackIntentStore {
     /// The stored subtitle intent, or `nil` if the user has never picked one.
     /// `.off` means the user explicitly turned subtitles off.
     static var subtitleIntent: SubtitleIntent? {
-        get { storedData(subtitleKey).flatMap { try? JSONDecoder().decode(SubtitleIntent.self, from: $0) } }
+        get { stored(subtitleKey) }
         set { store(newValue, subtitleKey) }
     }
 
     /// The Foreign Audio a player pick displaced, which Off in the player returns to.
     static var subtitleResume: SubtitleIntent? {
-        get { storedData(resumeKey).flatMap { try? JSONDecoder().decode(SubtitleIntent.self, from: $0) } }
+        get { stored(resumeKey) }
         set { store(newValue, resumeKey) }
     }
 
@@ -581,7 +585,7 @@ enum TrackIntentStore {
     // MARK: Audio
 
     static var audioIntent: AudioIntent? {
-        get { storedData(audioKey).flatMap { try? JSONDecoder().decode(AudioIntent.self, from: $0) } }
+        get { stored(audioKey) }
         set { store(newValue, audioKey) }
     }
 
@@ -719,15 +723,16 @@ extension TrackIntentResolver {
     /// The stream ids a title starts on, from the stored intents (the server's audio pick only
     /// while no audio language is saved). The subtitle is always the saved choice's (#636).
     /// `audioOverride` is the playing track, carried through a reload of the same title.
-    static func startingPlexSelection(streams: [PlexStream], audioOverride: Int? = nil) -> TrackPicks {
+    static func startingPlexSelection(streams: [PlexStream], audioOverride: Int? = nil,
+                                      intents: TrackIntents = .profile) -> TrackPicks {
         let audio = streams.filter(\.isAudio).map { MediaTrack(from: $0) }
         let subtitles = streams.filter(\.isSubtitle).map { MediaTrack(from: $0) }
         let chosenAudio = audioOverride
-            ?? plexChosenAudioStreamID(in: streams, hasAudioIntent: TrackIntentStore.audioIntent != nil)
+            ?? plexChosenAudioStreamID(in: streams, hasAudioIntent: intents.audioIntent != nil)
         let audioID = chosenAudio.flatMap { id in audio.contains { $0.id == id } ? id : nil }
-            ?? resolveAudio(intent: TrackIntentStore.effectiveAudioIntent, in: audio)?.id
+            ?? resolveAudio(intent: intents.effectiveAudioIntent, in: audio)?.id
         let playing = audio.first { $0.id == audioID }
-        let subtitle = resolveSubtitle(intent: TrackIntentStore.effectiveSubtitleIntent, in: subtitles,
+        let subtitle = resolveSubtitle(intent: intents.effectiveSubtitleIntent, in: subtitles,
                                        audioLanguage: playing?.languageCode ?? playing?.language)
         return TrackPicks(audio: audioID, subtitle: SubtitlePick(subtitle?.id))
     }
@@ -766,7 +771,9 @@ enum SubtitleMode: String, CaseIterable {
     }
 
     /// The modes a picker lists: Forced Only only while it is current.
-    static var choices: [SubtitleMode] {
+    static var choices: [SubtitleMode] { choices(current: current) }
+
+    static func choices(current: SubtitleMode?) -> [SubtitleMode] {
         [.off, .foreignAudio, .always] + (current == .forcedOnly ? [.forcedOnly] : [])
     }
 
@@ -797,17 +804,20 @@ extension TrackIntentStore {
 
     /// A Settings change: one of mode, language or SDH, keeping the other two and the picked format.
     static func setSubtitles(mode: SubtitleMode = .current, language: String? = nil, sdh: Bool? = nil) {
-        let language = language ?? subtitleLanguage
-        let sdh = sdh ?? subtitleSDH
-        let codec = storedSubtitleIntent.codec
+        let intent = SubtitleIntent(mode: mode, language: language ?? subtitleLanguage,
+                                    hearingImpaired: sdh ?? subtitleSDH, codec: storedSubtitleIntent.codec)
         subtitleResume = nil
+        subtitleIntent = intent
+    }
+}
+
+extension SubtitleIntent {
+    init(mode: SubtitleMode, language: String, hearingImpaired: Bool, codec: String?) {
         switch mode {
-        case .off:
-            subtitleIntent = .off
-        case .foreignAudio:
-            subtitleIntent = .foreignAudio(language: language, hearingImpaired: sdh, codec: codec)
+        case .off: self = .off
+        case .foreignAudio: self = .foreignAudio(language: language, hearingImpaired: hearingImpaired, codec: codec)
         case .always, .forcedOnly:
-            subtitleIntent = .track(language: language, forced: mode == .forcedOnly, hearingImpaired: sdh, codec: codec)
+            self = .track(language: language, forced: mode == .forcedOnly, hearingImpaired: hearingImpaired, codec: codec)
         }
     }
 }

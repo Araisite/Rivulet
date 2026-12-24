@@ -74,7 +74,7 @@ extension MediaSource {
         return badges
     }
 
-    /// ["WEB-DL", "H.265", "4.31 GB", "3.3 Mb/s"]: release format, codec, size and average bitrate, as far as known.
+    /// ["WEB-DL", "H.265", "4 GiB", "3.3 Mb/s"]: release format, codec, size and average bitrate, as far as known.
     /// Size over duration first: a server's own bitrate can disagree with the size beside it
     /// (Plex named 5.4 for a 4.32 GB, 2 h 54 min file).
     var fileDetails: [String] {

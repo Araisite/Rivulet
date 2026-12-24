@@ -470,12 +470,13 @@ final class JellyfinProviderTests: XCTestCase {
 
     func test_collections_areBoxSetsInTheLibrary() async throws {
         server.respond("/Items", query: ["includeItemTypes": "BoxSet"], body: """
-            {"Items":[{"Id":"c1","Name":"Rivulet Probe Collection","Type":"BoxSet"}],"TotalRecordCount":1}
+            {"Items":[{"Id":"c1","Name":"Rivulet Probe Collection","Type":"BoxSet","ChildCount":4}],"TotalRecordCount":1}
             """)
 
         let collections = try await provider().collections(in: movies)
 
         XCTAssertEqual(collections.map(\.kind), [.collection])
+        XCTAssertEqual(collections.first?.memberCount, 4)
         XCTAssertTrue(server.query(0).contains(URLQueryItem(name: "parentId", value: "lib-m")))
         XCTAssertTrue(server.query(0).contains(URLQueryItem(name: "recursive", value: "true")))
     }

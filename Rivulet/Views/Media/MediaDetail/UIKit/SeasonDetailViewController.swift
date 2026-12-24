@@ -245,10 +245,7 @@ final class SeasonDetailViewController: UIViewController, UICollectionViewDelega
         applyText()
 
         let (pill, title, _) = FocusableActionButton.pill(title: String(localized: "Play"), systemImage: "play.fill")
-        pill.onPrimaryAction = { [weak self] in
-            guard let self else { return }
-            self.play(EpisodePicker.firstUnplayed(in: self.episodes) ?? self.season, fromBeginning: false)
-        }
+        pill.onPrimaryAction = { [weak self] in self?.playSeason() }
         playButton = pill
         playTitleLabel = title
         let watched = FocusableActionButton.circle(systemImage: watchedGlyph)
@@ -317,11 +314,11 @@ final class SeasonDetailViewController: UIViewController, UICollectionViewDelega
         cell.episodeView.onShowDetails = { [weak self] in self?.presentEpisodePage(episode) }
         cell.episodeView.onLongPress = { [weak self] frame in
             guard let self else { return }
-            EpisodeMenu.present(for: episode, from: self, sourceFrame: frame,
-                                play: { [weak self] sourceID, fromBeginning in
-                                    self?.play(episode, sourceID: sourceID, fromBeginning: fromBeginning)
-                                },
-                                moreInfo: { [weak self] in self?.presentEpisodePage(episode) })
+            DetailTileMenu.present(forEpisode: episode, from: self, sourceFrame: frame,
+                                   play: { [weak self] item, sourceID, fromBeginning in
+                                       self?.play(item, sourceID: sourceID, fromBeginning: fromBeginning)
+                                   },
+                                   moreInfo: { [weak self] in self?.presentEpisodePage(episode) })
         }
     }
 
@@ -498,7 +495,50 @@ final class SeasonDetailViewController: UIViewController, UICollectionViewDelega
     // MARK: - Actions
 
     private func play(_ item: MediaItem, sourceID: String? = nil, fromBeginning: Bool) {
-        ProviderPlayer.play(item, fromBeginning: fromBeginning, sourceID: sourceID, from: self, onDismiss: nil)
+        ResumePrompt.ask(for: item, fromBeginning: fromBeginning, from: self) { [weak self] in
+            guard let self else { return }
+            ProviderPlayer.play(item, fromBeginning: $0, sourceID: sourceID, from: self, onDismiss: nil)
+        }
+    }
+
+    /// The Play pill, and Play/Pause off the episodes.
+    private func playSeason() {
+        if let episode = EpisodePicker.firstUnplayed(in: episodes) {
+            play(episode, fromBeginning: false)
+            return
+        }
+        // Pressed before the episodes loaded: find the episode first, so its resume point can be asked about.
+        guard let provider else { return }
+        Task { [weak self, season] in
+            let target = await EpisodePicker.resolvePlayTarget(for: season, provider: provider)
+            self?.play(target ?? season, fromBeginning: false)
+        }
+    }
+
+    private var playPausePress = PlayPausePress()
+
+    /// Play/Pause plays the focused episode, else what the Play pill plays.
+    override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        // A press a presented page declines arrives here too, and is not this page's.
+        guard PlayPausePress.isIn(presses), presentedViewController == nil, !isBeingDismissed else {
+            super.pressesBegan(presses, with: event)
+            return
+        }
+        playPausePress.claim()
+        if let path = TileLongPress.focusedCell(in: collectionView),
+           let id = dataSource.itemIdentifier(for: path), let episode = episodesByID[id] {
+            play(episode, fromBeginning: false)
+        } else {
+            playSeason()
+        }
+    }
+
+    override func pressesEnded(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        if !playPausePress.finishes(presses) { super.pressesEnded(presses, with: event) }
+    }
+
+    override func pressesCancelled(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        if !playPausePress.finishes(presses) { super.pressesCancelled(presses, with: event) }
     }
 
     private func presentEpisodePage(_ episode: MediaItem) {
@@ -576,42 +616,5 @@ private final class HostCell: UICollectionViewCell {
                        : view.trailingAnchor.constraint(lessThanOrEqualTo: contentView.trailingAnchor),
             view.bottomAnchor.constraint(equalTo: contentView.bottomAnchor),
         ])
-    }
-}
-
-/// The episode long-press menu on the show and season pages: Home's tile menu, less the Go to
-/// entries, which lead back to the page it opens on.
-@MainActor
-enum EpisodeMenu {
-    static func present(for episode: MediaItem, from host: UIViewController, sourceFrame: CGRect,
-                        play: @escaping (_ sourceID: String?, _ fromBeginning: Bool) -> Void,
-                        moreInfo: @escaping () -> Void) {
-        guard host.presentedViewController == nil,
-              let provider = MediaProviderRegistry.shared.provider(for: episode.ref.providerID) else { return }
-        Task { @MainActor [weak host] in
-            let refresh = await provider.canRefreshMetadata()
-            guard let host, host.presentedViewController == nil else { return }
-            var sections = PlexHomeViewController.providerTileMenuSections(
-                for: episode, provider: provider, isContinueWatching: false, canRefreshMetadata: refresh,
-                onWatchFromBeginning: { play(nil, true) },
-                onMoreInfo: moreInfo,
-                onPlayVersion: { [weak host] in
-                    Task { @MainActor in
-                        guard let host, let detail = try? await provider.fullDetail(for: episode.ref) else { return }
-                        VersionPicker.present(for: detail, from: host, sourceFrame: sourceFrame) {
-                            play($0.source.id, false)
-                        }
-                    }
-                },
-                onAddToPlaylist: { [weak host] in
-                    guard let host else { return }
-                    PlaylistMenus.presentAddToPlaylist(for: episode, from: host, sourceFrame: sourceFrame)
-                })
-            sections = await PlexHomeViewController.addingServerEntries(to: sections, for: episode,
-                                                                        provider: provider, from: host)
-            guard host.presentedViewController == nil else { return }
-            // animated: false; the popup runs its own entrance from the thumb.
-            host.present(TileMenuPopupViewController(sections: sections, sourceFrame: sourceFrame), animated: false)
-        }
     }
 }

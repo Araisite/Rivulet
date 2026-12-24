@@ -17,6 +17,8 @@ final class WatchlistPosterCell: UICollectionViewCell {
     private let placeholderView = UIView()
     private let placeholderGradient = CAGradientLayer()
     private let placeholderIcon = UIImageView()
+    /// The decoded picture, while its rounded copy is drawn.
+    private let sourceView = RoundedPoster.sourceView()
     private var caption: PosterCaption!
 
     private var imageLoadTask: Task<Void, Never>?
@@ -67,6 +69,8 @@ final class WatchlistPosterCell: UICollectionViewCell {
 
         // Insert placeholder below the poster view so the image covers it.
         contentView.insertSubview(placeholderView, belowSubview: posterView)
+        let overlayHost = posterView.imageView.overlayContentView
+        overlayHost.addSubview(sourceView)
 
         let posterCenterY = posterView.centerYAnchor.constraint(equalTo: contentView.centerYAnchor)
         caption = PosterCaption(in: contentView, under: posterView,
@@ -83,6 +87,11 @@ final class WatchlistPosterCell: UICollectionViewCell {
             placeholderView.bottomAnchor.constraint(equalTo: posterView.imageView.bottomAnchor),
             placeholderView.leadingAnchor.constraint(equalTo: posterView.imageView.leadingAnchor),
             placeholderView.trailingAnchor.constraint(equalTo: posterView.imageView.trailingAnchor),
+
+            sourceView.topAnchor.constraint(equalTo: overlayHost.topAnchor),
+            sourceView.bottomAnchor.constraint(equalTo: overlayHost.bottomAnchor),
+            sourceView.leadingAnchor.constraint(equalTo: overlayHost.leadingAnchor),
+            sourceView.trailingAnchor.constraint(equalTo: overlayHost.trailingAnchor),
 
             placeholderIcon.centerXAnchor.constraint(equalTo: placeholderView.centerXAnchor),
             placeholderIcon.centerYAnchor.constraint(equalTo: placeholderView.centerYAnchor),
@@ -114,8 +123,8 @@ final class WatchlistPosterCell: UICollectionViewCell {
         CATransaction.commit()
     }
 
-    /// The title line (`PosterCaption.set`); call after `configure`.
-    func setCaption(_ text: String?) { caption.set(text) }
+    /// The lines under the poster (`PosterCaption.set`); call after `configure`.
+    func setCaption(_ lines: PosterCaption.Lines?) { caption.set(lines) }
 
     func configure(item: PlexWatchlistItem) {
         // `film` for movies, `tv` for shows.
@@ -157,23 +166,29 @@ final class WatchlistPosterCell: UICollectionViewCell {
             return
         }
         currentURL = url
-        // Memory hit paints in this pass, so a tile realized for the carousel
-        // exit has artwork to fly to.
+        // Prepared artwork paints in this pass; a carousel exit's tiles are
+        // drawn here too, so its cards have artwork to fly to.
         let shape = RoundedPoster.Shape(tile: tile, scale: traitCollection.displayScale)
         if let cached = RoundedPoster.cached(for: url, shape: shape) {
             posterView.setPosterArtwork(cached)
+            sourceView.image = nil
             hasArtwork = true
             placeholderView.isHidden = true
             return
         }
-        placeholderView.isHidden = false  // visible while loading
+        // As in `PosterCell`: drop the previous picture, and show a decoded one at once.
+        clearArtwork()
+        let source = ImageCacheManager.shared.cachedImage(for: url)
+        sourceView.image = source
+        placeholderView.isHidden = source != nil  // visible while loading
         let key = url.absoluteString as AnyHashable
         imageLoadTask = Task { [weak self] in
             let image: UIImage? = await Perf.interval(.imageDecode, key: key) {
                 await RoundedPoster.image(for: url, shape: shape)
             }
             await MainActor.run {
-                guard let self, self.currentURL == url else { return }
+                guard let self, !Task.isCancelled, self.currentURL == url else { return }
+                self.sourceView.image = nil
                 if let image {
                     self.posterView.setPosterArtwork(image)
                     self.hasArtwork = true
@@ -188,6 +203,7 @@ final class WatchlistPosterCell: UICollectionViewCell {
 
     private func clearArtwork() {
         posterView.image = PosterCell.blankArtwork
+        sourceView.image = nil
         hasArtwork = false
     }
 

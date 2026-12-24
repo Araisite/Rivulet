@@ -81,6 +81,8 @@ final class BelowFoldCollectionView: UIView, UICollectionViewDelegate {
     var onShowEpisodeDetails: ((MediaItem) -> Void)?
     /// Held Select on an episode → its tile menu, anchored at the thumb's window frame.
     var onEpisodeMenu: ((MediaItem, CGRect) -> Void)?
+    /// Held Select on a Related or collection-row poster → its tile menu, anchored at the tile's window frame.
+    var onPosterMenu: ((MediaItem, CGRect?) -> Void)?
     /// Cast / crew cell Select → open the person detail page.
     var onSelectPerson: ((MediaPerson) -> Void)?
     /// Selecting the About cards opens the matching popup (synopsis / advisory).
@@ -451,6 +453,20 @@ final class BelowFoldCollectionView: UIView, UICollectionViewDelegate {
         return section
     }
 
+    /// The episode or poster in focus that Play/Pause starts. Nil for anything else (a trailer, a
+    /// person, the collection tile, a title no server holds), where the page's own Play answers.
+    var focusedPlayableItem: MediaItem? {
+        guard let path = TileLongPress.focusedCell(in: collectionView) else { return nil }
+        let shelfIndex = (collectionView.cellForItem(at: path) as? ShelfRowCell)?.focusedItemIndex()
+        let item: MediaItem? = switch dataSource.itemIdentifier(for: path) {
+        case .episode(let id): episodesByID[id]
+        case .relatedShelf: shelfIndex.flatMap { relatedItems[safe: $0] }
+        case .collectionShelf: shelfIndex.flatMap { collectionRow?.members[safe: $0] }
+        default: nil
+        }
+        return item.flatMap { DetailTileMenu.isPlayable($0) ? $0 : nil }
+    }
+
     // MARK: - Data source
 
     private func configureDataSource() {
@@ -555,7 +571,8 @@ final class BelowFoldCollectionView: UIView, UICollectionViewDelegate {
     }
 
     /// Both poster shelves (Collection, Related); every tile opens through `onShowRelatedDetails`.
-    /// The content token hashes ratingKeys and watch state, so a refresh reloads only when a glyph moved.
+    /// The content token is the titles alone: a reload under a focused poster would throw focus back to
+    /// the first tile, so watch state is repainted in place instead.
     private func configurePosterShelf(_ cell: ShelfRowCell,
                                       section: BelowFoldSectionKind,
                                       title: String,
@@ -563,16 +580,13 @@ final class BelowFoldCollectionView: UIView, UICollectionViewDelegate {
                                       trailing: MediaItem?) {
         let tiles = items + (trailing.map { [$0] } ?? [])
         var hasher = Hasher()
-        for tile in tiles {
-            hasher.combine(tile.ref.itemID)
-            hasher.combine(tile.userState.isPlayed)
-            hasher.combine(tile.userState.viewOffset)
-        }
+        for tile in tiles { hasher.combine(tile.ref.itemID) }
+        let hadTiles = !cell.rowCollectionView.visibleCells.isEmpty
         cell.cellProvider = { innerCV, ip in
             let poster = innerCV.dequeueReusableCell(withReuseIdentifier: PosterCell.reuseID, for: ip) as! PosterCell
             if ip.item < tiles.count {
                 poster.configure(item: tiles[ip.item])
-                poster.setCaption(MediaRowMetrics.showsPosterTitles ? PosterCaption.text(for: tiles[ip.item]) : nil)
+                poster.setCaption(PosterCaption.lines(for: tiles[ip.item]))
             }
             return poster
         }
@@ -595,7 +609,11 @@ final class BelowFoldCollectionView: UIView, UICollectionViewDelegate {
             self.onShowRelatedDetails?(tiles[idx])
         }
         cell.onWillDisplayItem = nil
-        cell.onLongPressItem = nil
+        cell.onLongPressItem = { [weak self, weak cell] idx in
+            guard let self, idx < tiles.count else { return }
+            self.menuPosterRef = tiles[idx].ref
+            self.onPosterMenu?(tiles[idx], cell?.frameInWindow(forItem: idx))
+        }
         cell.onOffsetChanged = { [weak self] offset in self?.shelfOffsets[section] = offset }
         // Rests under the collapsed metadata; the expand pull lands it on the margin.
         cell.headerTitle = title
@@ -608,6 +626,9 @@ final class BelowFoldCollectionView: UIView, UICollectionViewDelegate {
             panelOvershoot: (left: Self.rowLeading - MediaRowMetrics.rowLeading, right: 0),
             captionHeight: MediaRowMetrics.posterCaptionSpace
         )
+        if hadTiles, let row = cell.rowCollectionView {
+            row.reconfigureItems(at: (0..<row.numberOfItems(inSection: 0)).map { IndexPath(item: $0, section: 0) })
+        }
     }
 
     // MARK: - Configure (fetch + populate)
@@ -779,28 +800,44 @@ final class BelowFoldCollectionView: UIView, UICollectionViewDelegate {
             guard hasShelves, item.kind == .movie || item.kind == .show,
                   let fresh = try? await provider.related(for: item.ref, kind: item.kind),
                   self.refreshToken == refresh, self.loadToken == load else { return }
-            self.applyRefreshedShelves(fresh)
+            var items = fresh.items + (fresh.collection?.members ?? [])
+            // A server may pick other titles this time (Jellyfin's Similar), so the one just changed is read itself.
+            if let ref = self.menuPosterRef, !items.contains(where: { $0.ref == ref }),
+               let detail = try? await provider.fullDetail(for: ref) {
+                guard self.refreshToken == refresh, self.loadToken == load else { return }
+                items.append(detail.item)
+            }
+            self.applyRefreshedShelves(items)
         }
     }
+
+    /// The poster whose menu was opened last.
+    private var menuPosterRef: MediaItemRef?
 
     private var refreshToken: UInt64 = 0
 
     /// Reconfigures the two shelf cells in place with refreshed items; only watch state is news.
-    // ponytail: a refresh never adds or removes a row, so a collection or
-    // Related row that appears or empties between load and refresh waits for
-    // the next open; insert/delete with a focus hand-off if that ever matters.
-    private func applyRefreshedShelves(_ fresh: RelatedContent) {
+    // ponytail: a refresh never adds, moves or removes a row or a tile, so one that
+    // appears or goes between load and refresh waits for the next open; insert/delete
+    // with a focus hand-off if that ever matters.
+    private func applyRefreshedShelves(_ items: [MediaItem]) {
+        let fresh = Dictionary(items.map { ($0.ref, $0) }, uniquingKeysWith: { first, _ in first })
         var snapshot = dataSource.snapshot()
         let present = snapshot.itemIdentifiers
         var targets: [BelowFoldItem] = []
-        if present.contains(.collectionShelf), let row = collectionRow,
-           let members = fresh.collection?.members, !members.isEmpty {
-            collectionRow = CollectionRow(title: row.title, members: members, collection: row.collection)
-            targets.append(.collectionShelf)
+        if present.contains(.collectionShelf), let row = collectionRow {
+            let members = row.members.map { fresh[$0.ref] ?? $0 }
+            if members != row.members {
+                collectionRow = CollectionRow(title: row.title, members: members, collection: row.collection)
+                targets.append(.collectionShelf)
+            }
         }
-        if present.contains(.relatedShelf), !fresh.items.isEmpty {
-            relatedItems = fresh.items
-            targets.append(.relatedShelf)
+        if present.contains(.relatedShelf) {
+            let related = relatedItems.map { fresh[$0.ref] ?? $0 }
+            if related != relatedItems {
+                relatedItems = related
+                targets.append(.relatedShelf)
+            }
         }
         guard !targets.isEmpty else { return }
         snapshot.reconfigureItems(targets)
@@ -1459,6 +1496,8 @@ final class BelowFoldCollectionView: UIView, UICollectionViewDelegate {
 
     override func didUpdateFocus(in context: UIFocusUpdateContext, with coordinator: UIFocusAnimationCoordinator) {
         super.didUpdateFocus(in: context, with: coordinator)
+        // A row armed for a popup's return has done its job once focus is back in the rows.
+        if context.nextFocusedView?.isDescendant(of: self) == true { clearArmedShelfRestore() }
         updateHeaderLift(focused: context.nextFocusedView, coordinator: coordinator)
     }
 

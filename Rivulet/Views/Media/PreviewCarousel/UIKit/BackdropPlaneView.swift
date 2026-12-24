@@ -16,6 +16,9 @@ final class BackdropPlaneView: UIView {
         let dimView = UIView()
         var index: Int
         var loadToken: UInt64 = 0
+        /// Cancelled with the panel, so a full-size download nobody will see gives way to the card on screen.
+        var loadTask: Task<Void, Never>?
+        deinit { loadTask?.cancel() }
         init(index: Int) {
             self.index = index
             container.clipsToBounds = true
@@ -77,6 +80,7 @@ final class BackdropPlaneView: UIView {
 
         // Recycle panels that scrolled away.
         for (idx, panel) in panels where !visible.contains(idx) {
+            panel.loadTask?.cancel()
             panel.container.removeFromSuperview()
             panels[idx] = nil
         }
@@ -130,6 +134,7 @@ final class BackdropPlaneView: UIView {
     private func loadArtwork(into panel: Panel) {
         guard panel.index >= 0 && panel.index < items.count else { return }
         let item = items[panel.index]
+        panel.loadTask?.cancel()
         panel.loadToken &+= 1
         let token = panel.loadToken
         // Backdrop falls back to poster. This plane fills most of the screen in
@@ -144,10 +149,10 @@ final class BackdropPlaneView: UIView {
             return
         }
         panel.imageView.image = nil
-        Task { [weak panel] in
+        panel.loadTask = Task { [weak panel] in
             let image = await ImageCacheManager.shared.image(for: url, quality: .full)
             await MainActor.run {
-                guard let panel, panel.loadToken == token else { return }
+                guard let panel, !Task.isCancelled, panel.loadToken == token else { return }
                 UIView.transition(with: panel.imageView, duration: 0.5, options: [.transitionCrossDissolve, .allowUserInteraction]) {
                     panel.imageView.image = image
                 }

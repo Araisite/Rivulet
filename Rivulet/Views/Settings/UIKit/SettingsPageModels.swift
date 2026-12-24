@@ -239,6 +239,11 @@ enum SettingsContent {
         case .awayQualityPicker:      return qualityPicker(home: false)
         case .audioLanguagePicker:    return audioLanguagePicker
         case .subtitleLanguagePicker: return subtitleLanguagePicker
+        case .libraryLanguages:       return libraryLanguages
+        case .libraryLanguageDetail:  return libraryLanguageDetail
+        case .libraryAudioPicker:     return libraryAudioPicker
+        case .librarySubtitleModePicker: return librarySubtitleModePicker
+        case .librarySubtitleLanguagePicker: return librarySubtitleLanguagePicker
         case .contentFilter:          return contentFilter
         case .contentFilterStrength:  return contentFilterStrength
         case .contentFilterWords:     return contentFilterWords
@@ -442,6 +447,76 @@ enum SettingsContent {
         }
     }
 
+    // MARK: Languages by Library
+
+    /// The library whose languages page is open.
+    static var languageLibrary = (title: "", intents: TrackIntents.profile)
+
+    /// The selected Plex server's movie and show libraries, then the other Plex servers'.
+    private static var languageLibraries: [(title: String, intents: TrackIntents)] {
+        PlexDataStore.shared.libraries.filter(\.isVideoLibrary).map {
+            ($0.title, TrackIntents(providerID: nil, libraryID: $0.key))
+        } + ServerDataStore.shared.libraries.filter(TrackIntents.offers).map {
+            (serverLabeled($0.title, providerID: $0.providerID), TrackIntents(providerID: $0.providerID, libraryID: $0.id))
+        }
+    }
+
+    private static var libraryLanguages: [SettingsRowItem] {
+        languageLibraries.map { library in
+            SettingsRowItem(id: "ll_\(library.intents.library ?? library.title)", verbatim: library.title,
+                            kind: .navigationAction(.libraryLanguageDetail, value: { library.intents.summary },
+                                                    prepare: { languageLibrary = library }))
+        }
+    }
+
+    private static var libraryLanguageDetail: [SettingsRowItem] {
+        let intents = languageLibrary.intents
+        let fallback = String(localized: "Default")
+        return [
+            SettingsRowItem(id: "ll_audio", title: "Audio Language", kind: .navigationValue(.libraryAudioPicker, value: {
+                intents.ownAudio.map { TrackLanguage.audioSettingName(TrackLanguage.normalize($0.language)) } ?? fallback
+            })),
+            SettingsRowItem(id: "ll_subtitles", title: "Subtitles", kind: .navigationValue(.librarySubtitleModePicker, value: {
+                intents.subtitleMode?.title ?? fallback
+            })),
+            SettingsRowItem(id: "ll_subtitleLanguage", title: "Subtitle Language",
+                            kind: .navigationValue(.librarySubtitleLanguagePicker, value: {
+                                intents.subtitleMode == nil ? fallback
+                                    : TrackLanguage.displayName(TrackLanguage.normalize(intents.subtitleLanguage))
+                            }), isEnabled: { ![nil, .off].contains(intents.subtitleMode) })
+        ]
+    }
+
+    private static var libraryAudioPicker: [SettingsRowItem] {
+        let intents = languageLibrary.intents
+        let standard = SettingsRowItem(id: "ll_audioDefault", title: "Default", kind: .option(
+            isSelected: { intents.ownAudio == nil }, select: { intents.ownAudio = nil }))
+        return [standard] + ([TrackLanguage.original] + TrackLanguage.sortedChoices).map { code in
+            SettingsRowItem(id: "al_\(code)", verbatim: TrackLanguage.audioSettingName(code), kind: .option(
+                isSelected: { intents.ownAudio.map { TrackLanguage.normalize($0.language) } == code },
+                select: { intents.ownAudio = AudioIntent(language: code) }))
+        }
+    }
+
+    private static var librarySubtitleModePicker: [SettingsRowItem] {
+        let intents = languageLibrary.intents
+        let standard = SettingsRowItem(id: "ll_subtitlesDefault", title: "Default", kind: .option(
+            isSelected: { intents.subtitleMode == nil }, select: { intents.setSubtitles(mode: nil) }))
+        return [standard] + SubtitleMode.choices(current: intents.subtitleMode).map { mode in
+            SettingsRowItem(id: "sm_\(mode)", verbatim: mode.title, kind: .option(
+                isSelected: { intents.subtitleMode == mode }, select: { intents.setSubtitles(mode: mode) }))
+        }
+    }
+
+    private static var librarySubtitleLanguagePicker: [SettingsRowItem] {
+        let intents = languageLibrary.intents
+        return TrackLanguage.sortedChoices.map { code in
+            SettingsRowItem(id: "sl_\(code)", verbatim: TrackLanguage.displayName(code), kind: .option(
+                isSelected: { TrackLanguage.normalize(intents.subtitleLanguage) == code },
+                select: { intents.setSubtitles(mode: intents.subtitleMode, language: code) }))
+        }
+    }
+
     // MARK: Root
 
     private static var root: [SettingsRowItem] {
@@ -513,6 +588,7 @@ enum SettingsContent {
                 get: { !SettingsStore.bool("skipPreviewCarousel", default: false) },
                 set: { SettingsStore.setBool("skipPreviewCarousel", !$0) })),
             toggle("posterTitles", "Titles Under Posters", key: MediaRowMetrics.posterTitlesKey, default: MediaRowMetrics.posterTitlesDefault),
+            toggle("posterYears", "Year Under Posters", key: MediaRowMetrics.posterYearsKey, default: MediaRowMetrics.posterYearsDefault),
 
             // Titles drop whatever their caption already says ("Home Hero" under
             // HOME reads as "Home Home Hero"), the way Apple TV Settings puts a
@@ -534,6 +610,7 @@ enum SettingsContent {
             toggle("libraryHero", "Hero", key: "showLibraryHero", default: true),
             toggle("discoveryRows", "Discovery Rows", key: "showLibraryRecommendations", default: true),
             toggle("recentRows", "Recent Rows", key: "showLibraryRecentRows", default: true),
+            toggle("libraryCollections", "Collections in Grid", key: LibraryCollections.key, default: LibraryCollections.inGridDefault),
 
             .header("Details"),
             SettingsRowItem(id: "detailRating", title: "Rating",
@@ -584,6 +661,8 @@ enum SettingsContent {
                             kind: .toggle(get: { TrackIntentStore.subtitleSDH },
                                           set: { TrackIntentStore.setSubtitles(sdh: $0) }),
                             isEnabled: subtitlesOn),
+            SettingsRowItem(id: "libraryLanguages", title: "Languages by Library", kind: .navigation(.libraryLanguages),
+                            isEnabled: { !languageLibraries.isEmpty }),
             // Turning it on fetches the speech model that writes them; the value shows its download.
             SettingsRowItem(id: "generatedSubtitles", title: "Generated Subtitles (English)", kind: .selectable(
                 isSelected: { false },

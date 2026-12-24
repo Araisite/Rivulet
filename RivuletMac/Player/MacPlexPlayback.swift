@@ -207,7 +207,7 @@ final class MacPlexPlayback: ObservableObject {
             needsStartingTracks = !isTranscoding
             // Plex reads the part's selection when a transcode session starts.
             if isTranscoding {
-                let start = TrackIntentResolver.startingPlexSelection(streams: plexStreams)
+                let start = TrackIntentResolver.startingPlexSelection(streams: plexStreams, intents: request.trackIntents)
                 if start.audio != request.selectedPlexStreamID(streamType: 2)
                     || start.subtitle != SubtitlePick(request.selectedPlexStreamID(streamType: 3)) {
                     await plex.selectStream(start, in: loadingRequest)
@@ -400,6 +400,8 @@ final class MacPlexPlayback: ObservableObject {
     private func stepDown() {
         guard !request.isStacked, let step = QualityDecision.stepDown(from: request.plan, sourceKbps: request.sourceKbps) else { return }
         stallTracker.noteStepDown()
+        // The link did not carry what it measured: the next play measures again.
+        if let key = ThroughputCache.Key(serverURL: request.url.absoluteString) { ThroughputCache.shared.forget(key) }
         print("[Quality] Stalling, stepping down to \(step.label)")
         reload(quality: .auto, plan: .transcode(step))
     }
@@ -519,8 +521,8 @@ final class MacPlexPlayback: ObservableObject {
     func selectAudio(_ id: Int) {
         let tracks = mediaAudio
         if let track = tracks.first(where: { $0.id == id }),
-           TrackIntentResolver.resolveAudio(intent: TrackIntentStore.effectiveAudioIntent, in: tracks)?.id != id {
-            TrackIntentStore.audioIntent = AudioIntent(from: track)
+           TrackIntentResolver.resolveAudio(intent: request.trackIntents.effectiveAudioIntent, in: tracks)?.id != id {
+            request.trackIntents.savePick(audio: track)
         }
         let subtitle = foreignAudioSubtitle(forAudio: tracks.first { $0.id == id })
         guard isTranscoding else {
@@ -536,7 +538,7 @@ final class MacPlexPlayback: ObservableObject {
     /// Foreign Audio follows a new audio language unless subtitles were turned off for this
     /// title: the subtitle to switch to, nil to leave them.
     private func foreignAudioSubtitle(forAudio audio: MediaTrack?) -> SubtitlePick? {
-        let intent = TrackIntentStore.effectiveSubtitleIntent
+        let intent = request.trackIntents.effectiveSubtitleIntent
         guard case .foreignAudio = intent, !subtitlesPickedOff, let audio else { return nil }
         return SubtitlePick(TrackIntentResolver.resolveSubtitle(intent: intent, in: mediaSubtitles,
                                                                 audioLanguage: audio.languageCode ?? audio.language)?.id)
@@ -545,7 +547,7 @@ final class MacPlexPlayback: ObservableObject {
     func selectSubtitle(_ id: Int?) {
         subtitlesPickedOff = id == nil
         let audio = mediaAudio.first { $0.id == selectedAudioID }
-        TrackIntentStore.savePick(
+        request.trackIntents.savePick(
             id.flatMap { id in mediaSubtitles.first { $0.id == id } },
             audioLanguage: audio?.languageCode ?? audio?.language)
         guard isTranscoding else { return player.selectSubtitleTrack(id: id) }
@@ -566,7 +568,7 @@ final class MacPlexPlayback: ObservableObject {
         }
         guard needsStartingTracks else { return nil }
         return TrackIntentResolver.audioStreamIndex(
-            ofPlexStream: TrackIntentResolver.startingPlexSelection(streams: streams).audio, in: streams)
+            ofPlexStream: TrackIntentResolver.startingPlexSelection(streams: streams, intents: request.trackIntents).audio, in: streams)
     }
 
     // MARK: - Subtitle search
@@ -585,7 +587,7 @@ final class MacPlexPlayback: ObservableObject {
             search: { [weak self] in
                 guard let search = self?.request.subtitleSearch else { return [] }
                 let language = SubtitleSearchLanguage.alpha2(
-                    preferred: TrackIntentStore.effectiveSubtitleIntent.language, device: TrackLanguage.device)
+                    preferred: self?.request.trackIntents.effectiveSubtitleIntent.language, device: TrackLanguage.device)
                 return try await search.search(language: language)
             },
             install: { [weak self] in await self?.installSubtitle($0) ?? false })
@@ -613,7 +615,7 @@ final class MacPlexPlayback: ObservableObject {
                 return false
             }
             if let stream = next.item.Media?.first?.Part?.first?.Stream?.first(where: { $0.id == id }) {
-                TrackIntentStore.savePick(
+                request.trackIntents.savePick(
                     MediaTrack(from: stream),
                     audioLanguage: mediaAudio.first { $0.id == selectedAudioID }.flatMap { $0.languageCode ?? $0.language })
             }
@@ -679,13 +681,14 @@ final class MacPlexPlayback: ObservableObject {
         let streams = plexStreams
         let audio = mediaAudio
         let openedIndex = TrackIntentResolver.audioStreamIndex(
-            ofPlexStream: TrackIntentResolver.startingPlexSelection(streams: streams).audio, in: streams)
+            ofPlexStream: TrackIntentResolver.startingPlexSelection(streams: streams, intents: request.trackIntents).audio, in: streams)
         let audioTrack = TrackIntentResolver.engineAudio(
-            opened: audio.first { openedIndex != nil && $0.streamIndex == openedIndex }, in: audio)
+            opened: audio.first { openedIndex != nil && $0.streamIndex == openedIndex }, in: audio,
+            intent: request.trackIntents.effectiveAudioIntent)
         if let audioTrack, audioTrack.id != player.currentAudioTrackId { player.selectAudioTrack(id: audioTrack.id) }
 
         let subtitle = TrackIntentResolver.resolveSubtitle(
-            intent: TrackIntentStore.effectiveSubtitleIntent, in: mediaSubtitles,
+            intent: request.trackIntents.effectiveSubtitleIntent, in: mediaSubtitles,
             audioLanguage: audioTrack?.languageCode ?? audioTrack?.language)
         if subtitle?.id != player.currentSubtitleTrackId { player.selectSubtitleTrack(id: subtitle?.id) }
     }
@@ -940,7 +943,7 @@ final class MacPlexPlayback: ObservableObject {
 
     /// Starts the countdown one countdown before the end; a rewind out of that window stops it.
     private func updateCountdownBeforeEnd() {
-        guard player.state != .ended, !CreditsBehavior.current().showsUpNextAtCredits else { return }
+        guard !switchingItem, player.state != .ended, !CreditsBehavior.current().showsUpNextAtCredits else { return }
         if opensUpNextBeforeEnd {
             if upNextCountdown == nil { startUpNextCountdown() }
         } else if upNextCountdown != nil {
@@ -951,19 +954,29 @@ final class MacPlexPlayback: ObservableObject {
 
     private func startUpNextCountdown() {
         let seconds = AutoplayCountdown.current.rawValue
-        guard nextEpisode != nil, !upNextDismissed, seconds > 0,
-              AutoplayLimit.current.allowsAutoplay(afterEpisodesInARow: episodesInARow) else { return }
+        // A guest never counts down: the host decides what follows. Nor does an item on its way out:
+        // its count would run out on the next one.
+        guard !switchingItem, nextEpisode != nil, !upNextDismissed, seconds > 0,
+              AutoplayLimit.current.allowsAutoplay(afterEpisodesInARow: episodesInARow),
+              !WatchTogetherClient.shared.blocksLocalAdvance(self) else { return }
         countdownTask?.cancel()
         upNextCountdown = seconds
         countdownTask = Task { [weak self] in
             while let remaining = self?.upNextCountdown, remaining > 0 {
                 try? await Task.sleep(for: .seconds(1))
                 guard !Task.isCancelled else { return }
+                if self?.holdsUpNextCountdown == true { continue }
                 self?.upNextCountdown = remaining - 1
             }
-            guard !Task.isCancelled, let self, let next = self.nextEpisode else { return }
+            guard !Task.isCancelled, let self, let next = self.nextEpisode,
+                  !WatchTogetherClient.shared.blocksLocalAdvance(self) else { return }
             self.switchItem(to: next, queueIndex: self.queue.map { $0.index + 1 }, autoplayed: true)
         }
+    }
+
+    /// Paused or stalled before the end: the next episode must not start by itself.
+    private var holdsUpNextCountdown: Bool {
+        player.state != .ended && (player.state == .paused || player.isBuffering)
     }
 
     func cancelUpNext() {

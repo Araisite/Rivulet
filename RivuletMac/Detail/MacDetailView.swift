@@ -265,7 +265,7 @@ struct MacDetailView: View {
                 seasons = [loaded.item]
                 await selectSeason(loaded.item.ref)
             case .collection:
-                members = (try? await provider.children(of: loaded.item.ref)) ?? []
+                members = (try? await provider.members(of: loaded.item.ref)) ?? []
             default:
                 break
             }

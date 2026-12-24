@@ -5,6 +5,7 @@
 //  Movies and Shows `ShelfRowCell` shelves, fed by `PersonFilmographyProvider`. Vertical
 //  focus scroll is `FocusScrollControlledCollectionView`'s, every row centred.
 
+import Combine
 import UIKit
 
 @MainActor
@@ -63,6 +64,10 @@ final class PersonDetailViewController: UIViewController {
     private var sections: [Section] = [.header]
 
     private var loadTask: Task<Void, Never>?
+    private var hasAppeared = false
+    private var refreshObservers = Set<AnyCancellable>()
+    /// Titles opened, or whose menu was opened, from this page.
+    private var touchedRefs = Set<MediaItemRef>()
 
     /// Resting horizontal offset per shelf, restored across cell reuse.
     private var shelfOffsets: [Section: CGFloat] = [:]
@@ -117,6 +122,12 @@ final class PersonDetailViewController: UIViewController {
         // Show the skeleton/empty state immediately, then fetch.
         applySnapshot(animated: false)
         loadTask = Task { [weak self] in await self?.reload() }
+
+        // Playback and the menus' watched actions post this once the server has the change.
+        NotificationCenter.default.publisher(for: .plexDataNeedsRefresh)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.refreshWatchState() }
+            .store(in: &refreshObservers)
     }
 
     override func viewDidLayoutSubviews() {
@@ -126,6 +137,9 @@ final class PersonDetailViewController: UIViewController {
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
+        // Back from a player started here: focus returns to its tile by itself.
+        guard !hasAppeared else { return }
+        hasAppeared = true
         // Express focus here (not viewDidLoad/viewWillAppear): the view is in
         // the window now, so setNeedsFocusUpdate resolves to a real target.
         setNeedsFocusUpdate()
@@ -135,6 +149,8 @@ final class PersonDetailViewController: UIViewController {
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
         collectionView.settleFocusScroll()
+        // A player over the page must not stop a row that is still loading.
+        guard isBeingDismissed else { return }
         loadTask?.cancel()
         loadTask = nil
     }
@@ -356,7 +372,7 @@ final class PersonDetailViewController: UIViewController {
             if indexPath.item < entries.count {
                 let item = entries[indexPath.item].item
                 poster.configure(item: item)
-                poster.setCaption(MediaRowMetrics.showsPosterTitles ? PosterCaption.text(for: item) : nil)
+                poster.setCaption(PosterCaption.lines(for: item))
             }
             return poster
         }
@@ -373,9 +389,18 @@ final class PersonDetailViewController: UIViewController {
             guard let self else { return }
             let entries = self.entries(for: section)
             guard index < entries.count else { return }
+            self.touchedRefs.insert(entries[index].item.ref)
             self.onSelectItem?(entries[index].item)
         }
-        // No tile menu: Home's builders take watchlist item types, not a bare MediaItem.
+        cell.onLongPressItem = { [weak self, weak cell] index in
+            guard let self, let item = self.entries(for: section)[safe: index]?.item else { return }
+            self.touchedRefs.insert(item.ref)
+            DetailTileMenu.present(forPoster: item, from: self, sourceFrame: cell?.frameInWindow(forItem: index),
+                                   play: { [weak self] item, sourceID, fromBeginning in
+                                       self?.play(item, sourceID: sourceID, fromBeginning: fromBeginning)
+                                   },
+                                   moreInfo: { [weak self] in self?.onSelectItem?(item) })
+        }
         cell.onOffsetChanged = { [weak self] offset in
             self?.shelfOffsets[section] = offset
         }
@@ -443,6 +468,44 @@ final class PersonDetailViewController: UIViewController {
         if Task.isCancelled { return }
         knownFor = FilmographyEntry.excluding(movies + shows, from: titles)
         if !knownFor.isEmpty { applySnapshot(animated: false) }
+    }
+
+    private func play(_ item: MediaItem, sourceID: String?, fromBeginning: Bool) {
+        ResumePrompt.ask(for: item, fromBeginning: fromBeginning, from: self) { [weak self] in
+            guard let self else { return }
+            ProviderPlayer.play(item, fromBeginning: $0, sourceID: sourceID, from: self, onDismiss: nil)
+        }
+    }
+
+    /// Re-reads the titles opened or changed from here and repaints their posters in place, which keeps
+    /// focus. Only those: a filmography can be long, and nothing else changes while the page is up.
+    private func refreshWatchState() {
+        for ref in touchedRefs where ref.providerID != TMDBMediaMapper.providerID {
+            guard let provider = MediaProviderRegistry.shared.provider(for: ref.providerID) else { continue }
+            Task { [weak self] in
+                guard let fresh = try? await provider.fullDetail(for: ref).item else { return }
+                self?.replace(fresh)
+            }
+        }
+    }
+
+    private func replace(_ fresh: MediaItem) {
+        func updated(_ entries: [FilmographyEntry]) -> [FilmographyEntry] {
+            entries.map {
+                $0.item.ref == fresh.ref
+                    ? FilmographyEntry(item: fresh, isOnServer: $0.isOnServer, guid: $0.guid, tmdbId: $0.tmdbId) : $0
+            }
+        }
+        movies = updated(movies)
+        shows = updated(shows)
+        knownFor = updated(knownFor)
+        for case let cell as ShelfRowCell in collectionView.visibleCells {
+            guard let path = collectionView.indexPath(for: cell), sections.indices.contains(path.section),
+                  let row = cell.rowCollectionView,
+                  let index = entries(for: sections[path.section]).firstIndex(where: { $0.item.ref == fresh.ref }),
+                  index < row.numberOfItems(inSection: 0) else { continue }
+            row.reconfigureItems(at: [IndexPath(item: index, section: 0)])
+        }
     }
 
     private func applySnapshot(animated: Bool) {

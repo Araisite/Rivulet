@@ -293,11 +293,20 @@ final class PreviewCarouselViewController: UIViewController {
         // Held Select on an episode → Home's tile menu, less the Go to entries.
         expandedDetail.onEpisodeMenu = { [weak self] episode, thumbFrame in
             guard let self else { return }
-            EpisodeMenu.present(for: episode, from: self, sourceFrame: thumbFrame,
-                                play: { [weak self] sourceID, fromBeginning in
-                                    self?.playMediaItem(episode, sourceID: sourceID, fromBeginning: fromBeginning)
-                                },
-                                moreInfo: { [weak self] in self?.presentEpisodePage(episode) })
+            DetailTileMenu.present(forEpisode: episode, from: self, sourceFrame: thumbFrame,
+                                   play: { [weak self] item, sourceID, fromBeginning in
+                                       self?.playMediaItem(item, sourceID: sourceID, fromBeginning: fromBeginning)
+                                   },
+                                   moreInfo: { [weak self] in self?.presentEpisodePage(episode) })
+        }
+        // Held Select on a Related or collection-row poster → the menu it has in its library.
+        expandedDetail.onPosterMenu = { [weak self] item, tileFrame in
+            guard let self else { return }
+            DetailTileMenu.present(forPoster: item, from: self, sourceFrame: tileFrame,
+                                   play: { [weak self] item, sourceID, fromBeginning in
+                                       self?.playMediaItem(item, sourceID: sourceID, fromBeginning: fromBeginning)
+                                   },
+                                   moreInfo: { [weak self] in self?.presentStandaloneDetail(item) })
         }
 
         // Related poster Select → the item's full standalone detail, not the episode page.
@@ -805,6 +814,16 @@ final class PreviewCarouselViewController: UIViewController {
         }
     }
 
+    /// A popup's dismissal calls nothing here, and focus would then land on the top row: a poster
+    /// row is armed while its tile still has focus, so focus comes back to that tile.
+    override func present(_ viewControllerToPresent: UIViewController, animated flag: Bool,
+                          completion: (() -> Void)? = nil) {
+        if state.phase == .detailsStable { expandedDetail.restoreShelfRowFocusIfNeeded(requestingFocus: false) }
+        super.present(viewControllerToPresent, animated: flag, completion: completion)
+    }
+
+    private var playPausePress = PlayPausePress()
+
     override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
         // A presented VC's next responder is its presenter, so a press the
         // Watched prompt or the episode page declines bubbles up to here. It
@@ -838,7 +857,13 @@ final class PreviewCarouselViewController: UIViewController {
             case .select, .playPause:
                 // Select or Play/Pause on the centered card expands it.
                 if state.isCarouselInputEnabled {
+                    if press.type == .playPause { playPausePress.claim() }
                     expandCurrentCard()
+                    return
+                }
+                if press.type == .playPause, let item = playPauseItem {
+                    playPausePress.claim()
+                    playHeroItem(item)
                     return
                 }
             case .downArrow:
@@ -852,6 +877,23 @@ final class PreviewCarouselViewController: UIViewController {
             }
         }
         super.pressesBegan(presses, with: event)
+    }
+
+    override func pressesEnded(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        if !playPausePress.finishes(presses) { super.pressesEnded(presses, with: event) }
+    }
+
+    override func pressesCancelled(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        if !playPausePress.finishes(presses) { super.pressesCancelled(presses, with: event) }
+    }
+
+    /// What Play/Pause starts on the expanded page: the focused episode or poster, else what the hero's
+    /// Play starts. Nil during a morph and for a title no server holds, which has no Play.
+    private var playPauseItem: MediaItem? {
+        guard state.phase == .expandedHero || state.phase == .detailsStable, !isBeingDismissed,
+              items.indices.contains(selectedIndex) else { return nil }
+        let shown = items[selectedIndex]
+        return expandedDetail.focusedPlayableItem ?? (DetailTileMenu.isPlayable(shown) ? shown : nil)
     }
 
     // MARK: - Vertical navigation
@@ -1056,14 +1098,22 @@ final class PreviewCarouselViewController: UIViewController {
         }
     }
 
+    /// Every play of a title from this page, behind the resume prompt.
     /// `carriesOffset`: a copy picked in Versions starts at its `viewOffset`, which may be the
     /// shown copy's resume point rather than its own server's (`VersionPicker.pick`).
     private func playMediaItem(_ item: MediaItem, sourceID: String? = nil, fromBeginning: Bool = false,
                                carriesOffset: Bool = false) {
+        ResumePrompt.ask(for: item, fromBeginning: fromBeginning, from: self) { [weak self] in
+            self?.startMediaItem(item, sourceID: sourceID, fromBeginning: $0, carriesOffset: carriesOffset)
+        }
+    }
+
+    private func startMediaItem(_ item: MediaItem, sourceID: String?, fromBeginning: Bool, carriesOffset: Bool) {
         // presentPlayer resolves a Plex ratingKey; any other item plays through
         // its own provider.
         if !item.ref.isPlex {
-            let carried = carriesOffset && item.userState.viewOffset > 0 ? item.userState.viewOffset : nil
+            let carried = carriesOffset && !fromBeginning && item.userState.viewOffset > 0
+                ? item.userState.viewOffset : nil
             ProviderPlayer.play(item, fromBeginning: fromBeginning, sourceID: sourceID,
                                 explicitStartOffset: carried, from: self, onDismiss: nil)
             return

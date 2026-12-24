@@ -7,7 +7,8 @@
 //
 //  Review scores from the insights-api Worker (MDBList behind it), keyed by
 //  TMDB id only; a title known by its IMDb id alone gets one from TMDB find.
-//  Every failure is soft: an empty list.
+//  Every failure is soft: TMDB's own score, else an empty list. The Worker always
+//  refuses a self-build, which can't attest.
 //
 
 import Foundation
@@ -24,9 +25,15 @@ actor RatingsClient {
     typealias TMDBLookup = @Sendable (_ ids: [String: String], _ kind: MediaKind) async -> String?
     private let lookup: TMDBLookup
 
-    init(baseURL: URL = InsightsConfig.apiBaseURL, session: URLSession? = nil, lookup: TMDBLookup? = nil) {
+    /// TMDB's average vote for a title, asked only when the Worker doesn't answer.
+    typealias TMDBScore = @Sendable (_ tmdbID: String, _ kind: MediaKind) async -> Double?
+    private let tmdbScore: TMDBScore
+
+    init(baseURL: URL = InsightsConfig.apiBaseURL, session: URLSession? = nil, lookup: TMDBLookup? = nil,
+         tmdbScore: TMDBScore? = nil) {
         self.baseURL = baseURL
         self.lookup = lookup ?? Self.findTMDBID
+        self.tmdbScore = tmdbScore ?? Self.fetchTMDBScore
         if let session {
             self.session = session
         } else {
@@ -50,7 +57,10 @@ actor RatingsClient {
         if let cached = cache[key] { return cached }
         let url = baseURL.appendingPathComponent("v1/ratings/\(key)")
         guard let (data, response) = try? await session.attestedData(for: URLRequest(url: url)),
-              (response as? HTTPURLResponse)?.statusCode == 200 else { return [] }
+              (response as? HTTPURLResponse)?.statusCode == 200 else {
+            // Not cached: the Worker may answer next time, and TMDBClient keeps its own copy.
+            return MediaRating.ordered([MediaRating(await tmdbScore(id, detail.item.kind), source: .tmdb)])
+        }
         let ratings = Self.decode(data)
         cache[key] = ratings
         return ratings
@@ -79,6 +89,12 @@ actor RatingsClient {
         default:
             return nil
         }
+    }
+
+    /// The vote average from the details TMDBClient already caches for recommendations.
+    static let fetchTMDBScore: TMDBScore = { id, kind in
+        guard let id = Int(id) else { return nil }
+        return await TMDBClient.shared.fetchFeatures(tmdbId: id, type: kind == .show ? .tv : .movie)?.voteAverage
     }
 
     /// `ratings(for:)`, giving up with an empty list after `seconds`. The lookup and fetch run on a

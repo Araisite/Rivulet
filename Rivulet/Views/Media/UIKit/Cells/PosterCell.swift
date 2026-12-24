@@ -17,6 +17,8 @@ final class PosterCell: UICollectionViewCell {
 
     /// A show's unwatched episodes, always on show.
     private let unwatchedBadge = SourceBadgeView(style: .count)
+    /// A collection's size behind a stack symbol, always on show: its poster reads as a film's without it.
+    private let collectionBadge = SourceBadgeView(style: .count)
     private let sourceBadge = SourceBadgeView(style: .onArtwork)
     /// Plex edition ("Director's Cut"), so two editions sharing a poster tell apart.
     private let editionBadge = SourceBadgeView(style: .onArtwork)
@@ -39,6 +41,8 @@ final class PosterCell: UICollectionViewCell {
     /// on top). Plain view, not a blur — a UIVisualEffectView per cell is a
     /// measured perf cost (see `bottomInfoBlur`).
     private let placeholderPanel = UIView()
+    /// The decoded picture, while its rounded copy is drawn.
+    private let sourceView = RoundedPoster.sourceView()
     private let loadingSpinner = UIActivityIndicatorView(style: .large)
     /// Delays the spinner so a fast cache hit doesn't flash it on scroll.
     private var spinnerDelayTask: Task<Void, Never>?
@@ -135,6 +139,7 @@ final class PosterCell: UICollectionViewCell {
         placeholderPanel.layer.borderColor = UIColor.white.withAlphaComponent(0.08).cgColor
         placeholderPanel.isHidden = true
         overlayContainer.addSubview(placeholderPanel)
+        overlayContainer.addSubview(sourceView)
 
         loadingSpinner.translatesAutoresizingMaskIntoConstraints = false
         loadingSpinner.color = UIColor.white.withAlphaComponent(0.7)
@@ -151,6 +156,7 @@ final class PosterCell: UICollectionViewCell {
         trailingBadges.axis = .vertical
         trailingBadges.alignment = .trailing
         trailingBadges.spacing = 6
+        trailingBadges.addArrangedSubview(collectionBadge)
         trailingBadges.addArrangedSubview(unwatchedBadge)
         trailingBadges.addArrangedSubview(editionBadge)
         overlayContainer.addSubview(trailingBadges)
@@ -246,6 +252,10 @@ final class PosterCell: UICollectionViewCell {
             placeholderPanel.bottomAnchor.constraint(equalTo: overlayContainer.bottomAnchor),
             placeholderPanel.leadingAnchor.constraint(equalTo: overlayContainer.leadingAnchor),
             placeholderPanel.trailingAnchor.constraint(equalTo: overlayContainer.trailingAnchor),
+            sourceView.topAnchor.constraint(equalTo: overlayContainer.topAnchor),
+            sourceView.bottomAnchor.constraint(equalTo: overlayContainer.bottomAnchor),
+            sourceView.leadingAnchor.constraint(equalTo: overlayContainer.leadingAnchor),
+            sourceView.trailingAnchor.constraint(equalTo: overlayContainer.trailingAnchor),
             loadingSpinner.centerXAnchor.constraint(equalTo: overlayContainer.centerXAnchor),
             loadingSpinner.centerYAnchor.constraint(equalTo: overlayContainer.centerYAnchor),
 
@@ -317,20 +327,31 @@ final class PosterCell: UICollectionViewCell {
             ?? (item.kind == .season ? item.parentArtwork?.poster : nil) ?? item.artwork.poster
         failureTitleText = item.title
         setEdition(item.editionTitle)
+        setCollection(item)
         loadImage(from: url, failureKind: item.kind)
         configureProgressBar(item: item)
         configureWatchedBadge(item: item)
         revealTrailingBadges(isFocused)
     }
 
-    /// The title line (`PosterCaption.set`); call after `configure`.
-    func setCaption(_ text: String?) { caption.set(text) }
+    /// The lines under the poster (`PosterCaption.set`); call after `configure`.
+    func setCaption(_ lines: PosterCaption.Lines?) { caption.set(lines) }
 
     /// Names the item's server; call after `configure` (which never adds one).
     func setSourceBadge(_ text: String?) { sourceBadge.text = text }
 
     /// The badge's text while it shows (tests).
     var sourceBadgeText: String? { sourceBadge.isHidden ? nil : sourceBadge.text }
+
+    private func setCollection(_ item: MediaItem) {
+        guard item.kind == .collection else { collectionBadge.text = nil; return }
+        let count = item.memberCount
+        collectionBadge.set(symbol: "square.stack.fill", text: count?.formatted() ?? "",
+                            accessibilityLabel: count.map { String(localized: "\($0) items") } ?? String(localized: "Collection"))
+    }
+
+    /// The collection badge's text while it shows (tests).
+    var collectionBadgeText: String? { collectionBadge.isHidden ? nil : collectionBadge.text }
 
     private func setEdition(_ edition: String?) {
         editionBadge.text = MediaItem.shortEdition(edition)
@@ -371,11 +392,13 @@ final class PosterCell: UICollectionViewCell {
         cancelSpinnerDelay()
         loadingSpinner.stopAnimating()
         placeholderPanel.isHidden = true
+        sourceView.image = nil
         currentURL = nil
         clearArtwork()
         progressInfoBar.isHidden = true; bottomInfoBlur?.isHidden = true
         progressInfoBar.reset()
         unwatchedBadge.text = nil
+        collectionBadge.text = nil
         sourceBadge.text = nil
         editionBadge.text = nil
         watchedGlyph.isHidden = true
@@ -416,8 +439,8 @@ final class PosterCell: UICollectionViewCell {
             return
         }
         currentURL = url
-        // Memory hit paints in this pass, so a tile realized for a carousel
-        // exit has artwork to fly to.
+        // Prepared artwork paints in this pass; a carousel exit's tiles are
+        // drawn here too, so its cards have artwork to fly to.
         let shape = RoundedPoster.Shape(tile: tile, scale: traitCollection.displayScale)
         if let cached = RoundedPoster.cached(for: url, shape: shape) {
             posterView.setPosterArtwork(cached)
@@ -425,17 +448,27 @@ final class PosterCell: UICollectionViewCell {
             hidePlaceholder()
             return
         }
-        // Glass panel up immediately (covers the bare gray); the load now
-        // retries transient failures internally, so the spinner simply rides
-        // the single await until the artwork resolves or genuinely fails.
-        showPlaceholderLoading()
+        // The previous picture is not this one's: a configure for the same URL before the load ends
+        // would keep it.
+        clearArtwork()
+        if let source = ImageCacheManager.shared.cachedImage(for: url) {
+            // Only the corner is missing, and that is drawn off the main thread.
+            hidePlaceholder()
+            sourceView.image = source
+        } else {
+            // Glass panel up immediately (covers the bare gray); the load now
+            // retries transient failures internally, so the spinner simply rides
+            // the single await until the artwork resolves or genuinely fails.
+            showPlaceholderLoading()
+        }
         let key = url.absoluteString as AnyHashable
         imageLoadTask = Task { [weak self] in
             let image: UIImage? = await Perf.interval(.imageDecode, key: key) {
                 await RoundedPoster.image(for: url, shape: shape)
             }
             await MainActor.run {
-                guard let self, self.currentURL == url else { return }
+                // A cancelled load answers nil, which is not a failure.
+                guard let self, !Task.isCancelled, self.currentURL == url else { return }
                 if let image {
                     self.posterView.setPosterArtwork(image)
                     self.hasArtwork = true
@@ -456,6 +489,7 @@ final class PosterCell: UICollectionViewCell {
     /// Glass panel + (delayed) spinner while the artwork loads/retries.
     private func showPlaceholderLoading() {
         placeholderPanel.isHidden = false
+        sourceView.image = nil
         failureIcon.isHidden = true
         failureTitle.isHidden = true
         // Delay the spinner so a fast cache hit doesn't flash it on scroll.
@@ -474,6 +508,7 @@ final class PosterCell: UICollectionViewCell {
         cancelSpinnerDelay()
         loadingSpinner.stopAnimating()
         placeholderPanel.isHidden = false
+        sourceView.image = nil
         failureIcon.image = icon
         failureIcon.isHidden = false
         failureTitle.text = failureTitleText
@@ -485,6 +520,7 @@ final class PosterCell: UICollectionViewCell {
         cancelSpinnerDelay()
         loadingSpinner.stopAnimating()
         placeholderPanel.isHidden = true
+        sourceView.image = nil
         failureIcon.isHidden = true
         failureTitle.isHidden = true
     }

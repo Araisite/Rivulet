@@ -793,6 +793,12 @@ class PlexDataStore: ObservableObject {
             }
 
             if painted {
+                // Continue Watching alone, at once: a small payload, and the row most likely to have
+                // moved since the cache was written. Top Shelf waits for the refresh below: composing
+                // its cards is the kind of work that must stay out of first paint.
+                Task {
+                    await self.fetchContinueWatchingOnly(serverURL: serverURL, token: token, updatesTopShelf: false)
+                }
                 // DEFER the background network refresh. The cache paint is the
                 // end of the launch-critical path; the fat /hubs re-decode
                 // (~4.5s) + its network must NOT contend with first paint and
@@ -801,6 +807,8 @@ class PlexDataStore: ObservableObject {
                 Task {
                     try? await Task.sleep(for: .seconds(2.5))
                     await self.fetchHubsFromServer(serverURL: serverURL, token: token, updateLoading: false)
+                    // That fetch updates Top Shelf only when it succeeds.
+                    if !self.didCompleteInitialHubFetch { self.refreshTopShelf() }
                 }
             } else {
                 // Cold launch (no cache at all). Keep `isLoadingHubs` true
@@ -876,6 +884,7 @@ class PlexDataStore: ObservableObject {
 
             // Reset recovery flag on success
             hasAttemptedConnectionRecovery = false
+            authManager.noteServerAnswered(url: serverURL, token: token)
 
             // Only update if hubs actually changed (prevents unnecessary re-renders)
             if !hubsAreEqual(self.hubs, fetchedHubs) {
@@ -942,7 +951,7 @@ class PlexDataStore: ObservableObject {
     /// The 30 s fast poll: refreshes only `/hubs/continueWatching`, the one row that moves
     /// that often, instead of the ~395 KB `/hubs`. Same fetch, equality gate and projection
     /// as `fetchHubsFromServer`.
-    private func fetchContinueWatchingOnly(serverURL: String, token: String) async {
+    private func fetchContinueWatchingOnly(serverURL: String, token: String, updatesTopShelf: Bool = true) async {
         lastContinueWatchingFetchAt = Date()
         let ticket = continueWatchingOrder.ask()
         let userId = profileManager.selectedUserId
@@ -954,6 +963,7 @@ class PlexDataStore: ObservableObject {
             DiagLog.error(.home, "Continue Watching poll failed, keeping current hub: \(DiagLog.describe(error))")
             return
         }
+        authManager.noteServerAnswered(url: serverURL, token: token)
         // Dropped when a fetch asked since this one has already answered.
         guard authManager.selectedServerToken == token, continueWatchingOrder.takes(ticket, for: token) else { return }
 
@@ -964,7 +974,7 @@ class PlexDataStore: ObservableObject {
         self.hubsVersion = UUID()
         // Home draws from the projection: it comes before Top Shelf, which is not awaited.
         projectHomeItems()
-        refreshTopShelf()
+        if updatesTopShelf { refreshTopShelf() }
     }
 
     /// Recover the cold-launch Home when the first `/hubs` fetch loses the race
@@ -1300,12 +1310,33 @@ class PlexDataStore: ObservableObject {
             carriedContinueWatching = true
         }
 
+        // Until a library's hubs land, the launch cache's rows stand in for them. Without this the
+        // first Continue Watching answer would take every other row off Home until they do.
+        let awaitsLibraryRows = !didCompleteInitialHubFetch && promotedHubs.isEmpty && libraryHubs.isEmpty
+        if awaitsLibraryRows {
+            let pinned = libraries.isEmpty ? nil : Set(librariesPinnedToHome.map(\.key))
+            let rows = Self.cachedLibraryRows(homeItems, pinnedLibraries: pinned)
+                .filter { !HomeRowSettings.isHidden($0.hubIdentifier) }
+            rail += rows
+            all += rows
+        }
+
         // One row per promoted hub, per pinned library. Library order is the
         // sidebar's (see `librariesPinnedToHome`); the rows WITHIN a library
         // stay in the server's order, which is where Plex's own drag-to-reorder
         // in Manage Recommendations lands.
         let pins = HomeCollectionPins.pins
-        for library in librariesPinnedToHome {
+        for library in awaitsLibraryRows ? [] : librariesPinnedToHome {
+            // Opening one library loads its own hubs: until the promoted answer, which covers them all,
+            // the others keep their cached rows.
+            if !didCompleteInitialHubFetch, promotedHubs.isEmpty, libraryHubs[library.key] == nil {
+                let rows = homeItems.filter {
+                    $0.libraryKey == library.key && !$0.isContinueWatching && !HomeRowSettings.isHidden($0.hubIdentifier)
+                }
+                rail += rows
+                all += rows
+                continue
+            }
             for hub in homeHubs(forLibraryKey: library.key) {
                 // A library's own in-progress hub would duplicate the global
                 // Continue Watching row above.
@@ -1523,6 +1554,16 @@ class PlexDataStore: ObservableObject {
         !hasFetched && !isHidden
     }
 
+    /// The rows of `rail` that belong to a library, less those of a library known to have left Home.
+    /// `pinnedLibraries` is nil while the library list has not loaded.
+    nonisolated static func cachedLibraryRows(_ rail: CachedHomeRail, pinnedLibraries: Set<String>?) -> CachedHomeRail {
+        rail.filter { row in
+            guard !row.isContinueWatching else { return false }
+            guard let pinnedLibraries, let key = row.libraryKey else { return true }
+            return pinnedLibraries.contains(key)
+        }
+    }
+
     /// Replica of `PlexHomeViewController.isContinueWatchingHub(_:)` for the
     /// per-library projection's CW detection.
     private func isContinueWatchingHub(_ hub: PlexHub) -> Bool {
@@ -1589,6 +1630,7 @@ class PlexDataStore: ObservableObject {
 
             // Reset recovery flag on success
             hasAttemptedConnectionRecovery = false
+            authManager.noteServerAnswered(url: serverURL, token: token)
 
             // Only update if libraries actually changed (prevents unnecessary re-renders)
             if !librariesAreEqual(self.libraries, fetched) {

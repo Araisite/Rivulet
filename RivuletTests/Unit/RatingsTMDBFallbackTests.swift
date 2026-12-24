@@ -52,4 +52,51 @@ final class RatingsTMDBFallbackTests: XCTestCase {
         XCTAssertNil(junk)
         XCTAssertNil(badOwn)
     }
+
+    // MARK: Score
+
+    private final class WorkerStub: URLProtocol {
+        nonisolated(unsafe) static var status = 200
+        static let body = Data(#"{"ratings":[{"source":"imdb","value":8.7}]}"#.utf8)
+        override class func canInit(with request: URLRequest) -> Bool { true }
+        override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+        override func startLoading() {
+            let response = HTTPURLResponse(url: request.url!, statusCode: Self.status, httpVersion: nil, headerFields: nil)!
+            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: Self.status == 200 ? Self.body : Data())
+            client?.urlProtocolDidFinishLoading(self)
+        }
+        override func stopLoading() {}
+    }
+
+    private func scores(workerStatus: Int, tmdb: Double?) async -> [MediaRating] {
+        WorkerStub.status = workerStatus
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [WorkerStub.self]
+        let client = RatingsClient(session: URLSession(configuration: config), tmdbScore: { id, _ in id == "603" ? tmdb : nil })
+        let detail = MediaItemDetail(
+            item: MediaItem(
+                ref: MediaItemRef(providerID: "plex:a", itemID: "1"), kind: .movie, title: "The Matrix", sortTitle: nil,
+                overview: nil, year: 1999, runtime: nil, parentRef: nil, grandparentRef: nil, episodeNumber: nil,
+                seasonNumber: nil, childProgress: nil, userState: MediaUserState(isPlayed: false, viewOffset: 0, isFavorite: false, lastViewedAt: nil),
+                artwork: MediaArtwork(poster: nil, backdrop: nil, thumbnail: nil, logo: nil),
+                parentArtwork: nil, grandparentArtwork: nil, externalIDs: ["tmdb": "603"]),
+            tagline: nil, genres: [], studios: [], cast: [], directors: [], writers: [], chapters: [],
+            mediaSources: [], trailerURL: nil, contentRating: nil, nextEpisode: nil, collections: [], externalIDs: ["tmdb": "603"])
+        return await client.ratings(for: detail)
+    }
+
+    /// A self-build can't attest, so the Worker refuses it: TMDB's own score stands in.
+    func test_refusedWorker_givesTheTMDBScore() async {
+        let refused = await scores(workerStatus: 401, tmdb: 8.2)
+        XCTAssertEqual(refused.map(\.source), [.tmdb])
+        XCTAssertEqual(refused.first?.value, 8.2)
+        let nothing = await scores(workerStatus: 401, tmdb: nil)
+        XCTAssertTrue(nothing.isEmpty)
+    }
+
+    func test_answeringWorker_isUsedAlone() async {
+        let answered = await scores(workerStatus: 200, tmdb: 8.2)
+        XCTAssertEqual(answered.map(\.source), [.imdb])
+    }
 }

@@ -57,8 +57,8 @@ private struct MacContextMenu: ViewModifier {
 
     @ViewBuilder
     func body(content: Content) -> some View {
-        // A TMDB title's only action is the watchlist: no menu when this profile has none. An album has none.
-        if item.isMusicItem || (item.isMetadataOnly && !browse.supportsWatchlist(item)) {
+        // A TMDB title's only action is the watchlist: no menu when this profile has none. An album or a collection has none.
+        if item.isMusicItem || item.kind == .collection || (item.isMetadataOnly && !browse.supportsWatchlist(item)) {
             content
         } else {
             content.contextMenu { MacItemMenu(item: item, showsPlay: true, showsDetails: showsDetails) }

@@ -83,7 +83,7 @@ final class PlexProvider: MediaProvider, @unchecked Sendable {
         try await plexCall {
             let result = try await libraryMetadataPage(
                 sectionID: library.id, kind: library.kind, sort: plexSortString(for: sort), filter: filter,
-                start: page.offset, size: page.limit, followCollections: includesCollections
+                start: page.offset, size: page.limit, followCollections: includesCollections && LibraryCollections.inGrid
             )
             let mapped = result.items.map {
                 PlexMediaMapper.item($0, providerID: id, serverURL: serverURL, authToken: authToken)
@@ -207,6 +207,36 @@ final class PlexProvider: MediaProvider, @unchecked Sendable {
             }
             // A show's seasons: Specials after the last season (#534).
             return SeasonOrder.specialsLast(items) { $0.kind == .season ? $0.seasonNumber : nil }
+        }
+    }
+
+    /// The section's collections, smart ones included, in the server's own order. Empty ones
+    /// (Kometa separators, emptied lists) are left out.
+    // ponytail: one page of 1000, as the tvOS library page asks for the selected server.
+    func collections(in library: MediaLibrary) async throws -> [MediaItem] {
+        guard library.kind == .movies || library.kind == .shows else { return [] }
+        return try await plexCall {
+            try await networkManager.getLibraryItemsWithTotal(
+                serverURL: serverURL, authToken: authToken, sectionId: library.id, start: 0, size: 1000, type: 18
+            ).items
+                .filter { ($0.childCount ?? 0) > 0 }
+                .map { PlexMediaMapper.item($0, providerID: id, serverURL: serverURL, authToken: authToken) }
+        }
+    }
+
+    /// Through `/library/collections`, never `children(of:)`: `/library/metadata/<key>/children`
+    /// answers nothing for a smart collection.
+    func members(of collection: MediaItemRef) async throws -> [MediaItem] {
+        try await plexCall {
+            var found: [PlexMetadata] = []
+            while true {
+                let page = try await networkManager.getHubItems(
+                    serverURL: serverURL, authToken: authToken,
+                    hubKey: "/library/collections/\(collection.itemID)/children", start: found.count, count: 200)
+                found += page.items
+                guard !page.items.isEmpty, found.count < page.totalSize ?? 0 else { break }
+            }
+            return found.map { PlexMediaMapper.item($0, providerID: id, serverURL: serverURL, authToken: authToken) }
         }
     }
 

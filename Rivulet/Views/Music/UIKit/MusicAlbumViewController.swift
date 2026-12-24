@@ -43,7 +43,7 @@ final class MusicAlbumViewController: UIViewController, UICollectionViewDelegate
     private let artwork = UIImageView()
     private lazy var collectionView = UICollectionView(frame: .zero, collectionViewLayout: makeLayout())
     private var dataSource: UICollectionViewDiffableDataSource<Int, Item>!
-    private let playButton = MusicChrome.pill(title: String(localized: "Play"), symbol: "play.fill")
+    private let playButton = MusicChrome.pill(title: MusicText.play, symbol: "play.fill")
     private let shuffleButton = MusicChrome.pill(title: String(localized: "Shuffle"), symbol: "shuffle")
     private let moreButton = MusicChrome.pill(title: nil, symbol: "ellipsis")
     private lazy var failureView = MusicChrome.failureView { [weak self] in self?.loadTracks() }

@@ -201,7 +201,15 @@ final class MediaItemDetailPageViewController: UIViewController {
 
     // MARK: - Down/Up page scroll
 
+    private var playPausePress = PlayPausePress()
+
     override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        // Play/Pause is the Play pill. A title no server holds has none, so the press goes on up.
+        if PlayPausePress.isIn(presses), presentedViewController == nil, !isBeingDismissed, !item.isMetadataOnly {
+            playPausePress.claim()
+            onPlay(item, nil)
+            return
+        }
         for press in presses {
             if let direction = DirectionalInputBinding.Direction.allCases.first(where: { $0.pressType == press.type }),
                let stage = nextScrollStage(for: direction) {
@@ -210,6 +218,14 @@ final class MediaItemDetailPageViewController: UIViewController {
             }
         }
         super.pressesBegan(presses, with: event)
+    }
+
+    override func pressesEnded(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        if !playPausePress.finishes(presses) { super.pressesEnded(presses, with: event) }
+    }
+
+    override func pressesCancelled(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        if !playPausePress.finishes(presses) { super.pressesCancelled(presses, with: event) }
     }
 
     private func nextScrollStage(for direction: DirectionalInputBinding.Direction) -> Int? {
@@ -624,15 +640,19 @@ final class MediaItemDetailPageViewController: UIViewController {
         showTitleLabel.isHidden = title.isEmpty
     }
 
-    /// Synopsis with a BOLD "S2, E1:" prefix, regular body.
+    /// Synopsis with a BOLD "S2, E1:" prefix, regular body. With no summary the number stands alone.
     private func synopsisAttributed() -> NSAttributedString? {
-        guard var overview = item.overview, !overview.isEmpty else { return nil }
+        let color = UIColor.white.withAlphaComponent(0.9)
+        let bold: [NSAttributedString.Key: Any] = [
+            .font: UIFont.systemFont(ofSize: 23, weight: .bold), .foregroundColor: color]
+        guard var overview = item.overview, !overview.isEmpty else {
+            guard let s = item.seasonNumber, let e = item.episodeNumber else { return nil }
+            return NSAttributedString(string: String(localized: "S\(s), E\(e)"), attributes: bold)
+        }
         if Spoilers.hides(item) { overview = Spoilers.hiddenSummary }
         let body = NSMutableAttributedString()
-        let color = UIColor.white.withAlphaComponent(0.9)
         if let s = item.seasonNumber, let e = item.episodeNumber {
-            body.append(NSAttributedString(string: String(localized: "S\(s), E\(e): "), attributes: [
-                .font: UIFont.systemFont(ofSize: 23, weight: .bold), .foregroundColor: color]))
+            body.append(NSAttributedString(string: String(localized: "S\(s), E\(e): "), attributes: bold))
         }
         body.append(NSAttributedString(string: overview, attributes: [
             .font: UIFont.systemFont(ofSize: 23, weight: .medium), .foregroundColor: color]))
@@ -764,8 +784,12 @@ final class MediaItemDetailPageViewController: UIViewController {
                 case .item(let copy, let id):
                     // The copy carries this episode's resume point when that is further in.
                     let offset = copy.userState.viewOffset
-                    ProviderPlayer.play(copy, fromBeginning: false, sourceID: id,
-                                        explicitStartOffset: offset > 0 ? offset : nil, from: self, onDismiss: nil)
+                    ResumePrompt.ask(for: copy, from: self) { [weak self] fromBeginning in
+                        guard let self else { return }
+                        ProviderPlayer.play(copy, fromBeginning: fromBeginning, sourceID: id,
+                                            explicitStartOffset: !fromBeginning && offset > 0 ? offset : nil,
+                                            from: self, onDismiss: nil)
+                    }
                 }
             }
         }

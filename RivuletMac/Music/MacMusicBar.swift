@@ -54,7 +54,7 @@ private struct MacMusicTransport: View {
                 }
                 .frame(width: large ? 44 : 28, height: large ? 44 : 28)
             }
-            .help(queue.playbackState == .playing ? "Pause" : "Play")
+            .help(queue.playbackState == .playing ? String(localized: "Pause") : MusicText.play)
             Button { queue.skipToNext() } label: { Image(systemName: "forward.fill").font(large ? .title2 : .body) }
                 .help("Next")
             Button { queue.cycleRepeatMode() } label: { Image(systemName: queue.repeatMode == .one ? "repeat.1" : "repeat") }

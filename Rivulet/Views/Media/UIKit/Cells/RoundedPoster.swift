@@ -29,9 +29,17 @@ nonisolated enum RoundedPoster {
 
     private static let cache: NSCache<NSString, UIImage> = {
         let cache = NSCache<NSString, UIImage>()
-        cache.totalCostLimit = 64 << 20
+        cache.totalCostLimit = cacheLimit(physicalMemory: ProcessInfo.processInfo.physicalMemory)
         return cache
     }()
+
+    /// About 2 MB a poster at 4K. A 2 GB Apple TV keeps the 64 MB it always had, a 3 GB one gets 96.
+    static func cacheLimit(physicalMemory: UInt64) -> Int {
+        Int(min(192 << 20, max(64 << 20, physicalMemory / 32)))
+    }
+
+    /// Dropped on a memory warning, with the sources (`ImageCacheManager`).
+    static func purgeMemory() { cache.removeAllObjects() }
 
     private static let queue = DispatchQueue(label: "rivulet.rounded-poster", qos: .userInitiated)
 
@@ -57,20 +65,47 @@ nonisolated enum RoundedPoster {
         view.layer.cornerCurve = .continuous
     }
 
-    /// Prepared artwork, without waiting: from this cache, or drawn here from the image
-    /// cache's decoded copy. Nil when the source isn't decoded yet.
+    /// True while a layout pass realizes tiles whose artwork must be up when it ends.
+    @MainActor private static var drawsInPlace = false
+
+    /// Runs `body` with `cached` allowed to draw on the main thread. For the carousel's exit, whose
+    /// cards fly to tiles realized in that same pass; anywhere else those draws land in a scroll.
+    @MainActor
+    static func drawingInPlace(_ body: () -> Void) {
+        let outer = drawsInPlace
+        drawsInPlace = true
+        defer { drawsInPlace = outer }
+        body()
+    }
+
+    /// Prepared artwork, without waiting. Inside `drawingInPlace` a miss is drawn from the image
+    /// cache's decoded copy; elsewhere the tile shows that copy itself (`sourceView`) meanwhile.
+    @MainActor
     static func cached(for url: URL, shape: Shape) -> UIImage? {
         let key = shape.key(url)
         if let hit = cache.object(forKey: key) { return hit }
-        guard let source = ImageCacheManager.shared.cachedImage(for: url)?.cgImage else { return nil }
+        guard drawsInPlace, let source = ImageCacheManager.shared.cachedImage(for: url)?.cgImage else { return nil }
         return store(render(source, shape: shape), key)
+    }
+
+    /// Goes in a poster's overlay and shows a source already in memory, cropped and rounded like the
+    /// artwork, for the frame or two its copy takes to draw. So no placeholder flashes.
+    @MainActor
+    static func sourceView() -> UIImageView {
+        let view = UIImageView()
+        view.translatesAutoresizingMaskIntoConstraints = false
+        view.contentMode = .scaleAspectFill
+        view.clipsToBounds = true
+        configureViewCorners(view)
+        return view
     }
 
     /// Prepared artwork, loading the source through the image cache and drawing off the main thread.
     static func image(for url: URL, shape: Shape) async -> UIImage? {
         let key = shape.key(url)
         if let hit = cache.object(forKey: key) { return hit }
-        guard let source = await ImageCacheManager.shared.image(for: url)?.cgImage else { return nil }
+        // A tile already scrolled past needs no drawing.
+        guard let source = await ImageCacheManager.shared.image(for: url)?.cgImage, !Task.isCancelled else { return nil }
         let rendered = await withCheckedContinuation { continuation in
             queue.async { continuation.resume(returning: render(source, shape: shape)) }
         }

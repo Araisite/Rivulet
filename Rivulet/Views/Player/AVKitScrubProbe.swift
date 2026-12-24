@@ -1802,6 +1802,13 @@ enum DebugFocusDriver {
                 try? await Task.sleep(for: .seconds(1.2))
                 continue
             }
+            if word == "press" {
+                // Select on a plain button, such as a library's page switch.
+                (UIFocusSystem.focusSystem(for: window)?.focusedItem as? UIButton)?.sendActions(for: .primaryActionTriggered)
+                try? await Task.sleep(for: .seconds(2))
+                print("[Moves] \(index + 1) press focus=\(describeFocus(in: window))")
+                continue
+            }
             if word == "select" {
                 // Select on the cards and summaries that take it.
                 let focused = UIFocusSystem.focusSystem(for: window)?.focusedItem

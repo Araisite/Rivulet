@@ -186,7 +186,7 @@ enum VersionPicker {
     private static func quality(_ source: MediaSource) -> [String?] { [source.resolutionBadge, source.rangeBadge] }
 
     private static func facts(_ source: MediaSource) -> [String?] {
-        [source.videoTracks.first.flatMap { codecName($0.codec) }, source.audioBadge, source.fileSize.map { fileSize($0) }]
+        [source.videoTracks.first.flatMap { codecName($0.codec) }, source.audioBadge, source.fileSize.map { PlayerInfoFormat.fileSize($0) }]
     }
 
     private static func joined(_ parts: [String?]) -> String { parts.compactMap { $0 }.joined(separator: " · ") }
@@ -227,12 +227,5 @@ enum VersionPicker {
     private static func fileStem(_ path: String?) -> String? {
         guard let path, !path.isEmpty else { return nil }
         return URL(fileURLWithPath: path).deletingPathExtension().lastPathComponent
-    }
-
-    private static func fileSize(_ bytes: Int64) -> String {
-        let formatter = ByteCountFormatter()
-        formatter.allowedUnits = [.useGB, .useMB, .useKB]
-        formatter.countStyle = .file
-        return formatter.string(fromByteCount: bytes)
     }
 }

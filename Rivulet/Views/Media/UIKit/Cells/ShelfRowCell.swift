@@ -400,6 +400,22 @@ final class ShelfRowCell: UICollectionViewCell {
         }
     }
 
+    /// Re-vends the row's tiles in place: the same items, drawn differently. `contentToken` is the
+    /// row's token under the new look, so the next `configure` does not reload what this redrew.
+    func reconfigureTiles(contentToken: Int) {
+        self.contentToken = contentToken
+        let redraw = { [weak self] in
+            guard let self else { return }
+            let count = min(self.realCount, self.rowCollectionView.numberOfItems(inSection: 0))
+            self.rowCollectionView.reconfigureItems(at: (0..<count).map { IndexPath(item: $0, section: 0) })
+        }
+        if !batchUpdateInFlight {
+            redraw()
+        } else if deferredApply == nil {
+            deferredApply = redraw
+        }
+    }
+
     /// Removes one tile with a batch delete, which keeps focus coherent where a crossfade reload
     /// strands it. Falls back to a plain reload when the counts disagree (a racing refresh).
     func animateRemoval(at index: Int, newRealCount: Int, newSkeleton: Bool, contentToken: Int,
@@ -498,8 +514,11 @@ final class ShelfRowCell: UICollectionViewCell {
     /// still covering Home, so the eventual focus update has no visible
     /// scroll jump when the modal disappears.
     func prepareFocusRestoreLayout(on itemIndex: Int) {
-        setOffset(clampedTo: snappedOffset(toShow: itemIndex), animated: false)
-        rowCollectionView.layoutIfNeeded()
+        // A carousel card may be about to fly to these tiles.
+        RoundedPoster.drawingInPlace {
+            setOffset(clampedTo: snappedOffset(toShow: itemIndex), animated: false)
+            rowCollectionView.layoutIfNeeded()
+        }
     }
 
     /// Clear any stranded focus transforms from visible non-target tiles.

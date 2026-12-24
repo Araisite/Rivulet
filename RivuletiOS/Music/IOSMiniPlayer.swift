@@ -56,6 +56,6 @@ struct IOSMiniPlayer: View {
             }
         }
         .frame(width: 44, height: 44)
-        .accessibilityLabel(now.isPlaying ? String(localized: "Pause") : String(localized: "Play"))
+        .accessibilityLabel(now.isPlaying ? String(localized: "Pause") : MusicText.play)
     }
 }

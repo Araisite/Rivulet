@@ -75,6 +75,8 @@ struct IOSPlaybackSettingsView: View {
     @AppStorage("autoSkipIntro") private var autoSkipIntro = false
     @AppStorage("autoSkipRecap") private var autoSkipRecap = false
     @AppStorage(CreditsBehavior.storageKey) private var atTheCredits = ""
+    @AppStorage(AutoplayCountdown.storageKey) private var autoplayCountdown = AutoplayCountdown.fiveSeconds.rawValue
+    @AppStorage(AutoplayLimit.storageKey) private var autoplayLimit = AutoplayLimit.off.rawValue
     @AppStorage("autoSkipAds") private var autoSkipAds = false
     @AppStorage("showSkipIntro") private var showSkipIntro = true
     @AppStorage("showSkipRecap") private var showSkipRecap = true
@@ -136,6 +138,19 @@ struct IOSPlaybackSettingsView: View {
             }
 
             Section {
+                Picker("Countdown", selection: $autoplayCountdown) {
+                    ForEach(AutoplayCountdown.allCases, id: \.rawValue) { Text($0.description).tag($0.rawValue) }
+                }
+                Picker("Limit", selection: $autoplayLimit) {
+                    ForEach(AutoplayLimit.allCases, id: \.rawValue) { Text($0.description).tag($0.rawValue) }
+                }
+            } header: {
+                Text("Autoplay")
+            } footer: {
+                Text("Countdown is how long Up Next waits before the next episode starts. Limit stops autoplay after that many episodes in a row.")
+            }
+
+            Section {
                 Toggle("Upscale SD and 720p", isOn: $upscales)
             } footer: {
                 Text("Sharpens video smaller than your screen with Apple's machine learning upscaler. Uses more power, and stops on its own if the device can't keep up. HDR and Dolby Vision play as before.")
@@ -194,6 +209,7 @@ struct IOSPlaybackSettingsView: View {
             Toggle("SDH Subtitles", isOn: trackBinding(get: { TrackIntentStore.subtitleSDH },
                                                        set: { TrackIntentStore.setSubtitles(sdh: $0) }))
                 .disabled(!subtitlesOn)
+            NavigationLink("Languages by Library") { LibraryLanguagesView() }
         } header: {
             Text("Audio & Subtitles")
         } footer: {

@@ -131,7 +131,7 @@ struct IOSMusicAlbumMenu: View {
             IOSMusicDownloadAction(source: tracks, under: album.ref)
             IOSMusicFavoriteAction(ref: album.ref, stored: album.userState.isFavorite)
         }
-        Button("Play", systemImage: "play.fill") { MusicActions.play(tracks) }
+        Button(MusicText.play, systemImage: "play.fill") { MusicActions.play(tracks) }
         Button("Shuffle", systemImage: "shuffle") { MusicActions.play(tracks, shuffled: true) }
         Divider()
         IOSMusicQueueActions(tracks: tracks, providerID: album.ref.providerID)
@@ -148,7 +148,7 @@ struct IOSMusicArtistMenu: View {
             IOSMusicDownloadAction(source: tracks, under: artist.ref)
             IOSMusicFavoriteAction(ref: artist.ref, stored: artist.userState.isFavorite)
         }
-        Button("Play", systemImage: "play.fill") { MusicActions.play(tracks) }
+        Button(MusicText.play, systemImage: "play.fill") { MusicActions.play(tracks) }
         Button("Shuffle", systemImage: "shuffle") { MusicActions.play(tracks, shuffled: true) }
         Divider()
         IOSMusicQueueActions(tracks: tracks, providerID: artist.ref.providerID)
@@ -225,12 +225,12 @@ struct IOSMusicPlayButtons: View {
 
     var body: some View {
         HStack(spacing: 16) {
-            capsule("Play", symbol: "play.fill", action: play)
+            capsule(LocalizedStringResource("music.play", defaultValue: "Play"), symbol: "play.fill", action: play)
             capsule("Shuffle", symbol: "shuffle", action: shuffle)
         }
     }
 
-    private func capsule(_ title: LocalizedStringKey, symbol: String, action: @escaping () -> Void) -> some View {
+    private func capsule(_ title: LocalizedStringResource, symbol: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Label(title, systemImage: symbol)
                 .font(.title3.weight(.semibold))
@@ -255,7 +255,7 @@ struct IOSMusicPageControls<Download: View>: View {
             Button(action: shuffle) { round("shuffle") }
                 .accessibilityLabel("Shuffle")
             Button(action: play) {
-                Label("Play", systemImage: "play.fill")
+                Label(MusicText.play, systemImage: "play.fill")
                     .font(.title3.weight(.semibold))
                     .foregroundStyle(Color(.systemBackground))
                     .frame(width: 160, height: 48)

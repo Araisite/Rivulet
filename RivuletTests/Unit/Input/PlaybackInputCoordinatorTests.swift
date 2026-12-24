@@ -50,7 +50,7 @@ final class PlaybackInputCoordinatorTests: XCTestCase {
         guard case .seekRelative(let seconds) = first.0 else {
             return XCTFail("Expected coalesced seekRelative action")
         }
-        XCTAssertEqual(seconds, InputConfig.tapSeekSeconds, accuracy: 0.0001)
+        XCTAssertEqual(seconds, 2 * InputConfig.tapSeekSeconds - InputConfig.tapSeekBackSeconds, accuracy: 0.0001)
     }
 
     func testDuplicateRelativeSeekFromDifferentSourcesIsDeduped() {

@@ -62,6 +62,8 @@ nonisolated struct MediaItem: Identifiable, Hashable, Sendable, Codable {
     let externalIDs: [String: String]?
     /// The library the item sits in, when the list said (Plex `librarySectionID`, Jellyfin and Emby title matches).
     var libraryID: String?
+    /// How many titles a collection holds, when the list said; nil for everything else.
+    var memberCount: Int?
 
     init(
         ref: MediaItemRef,
@@ -89,7 +91,8 @@ nonisolated struct MediaItem: Identifiable, Hashable, Sendable, Codable {
         identity: [String]? = nil,
         genres: [String]? = nil,
         externalIDs: [String: String]? = nil,
-        libraryID: String? = nil
+        libraryID: String? = nil,
+        memberCount: Int? = nil
     ) {
         self.ref = ref
         self.kind = kind
@@ -117,6 +120,7 @@ nonisolated struct MediaItem: Identifiable, Hashable, Sendable, Codable {
         self.genres = genres
         self.externalIDs = externalIDs
         self.libraryID = libraryID
+        self.memberCount = memberCount
     }
 }
 
@@ -208,7 +212,8 @@ extension MediaItem {
             editionTitle: editionTitle,
             genres: genres,
             externalIDs: externalIDs,
-            libraryID: libraryID
+            libraryID: libraryID,
+            memberCount: memberCount
         )
     }
 }
