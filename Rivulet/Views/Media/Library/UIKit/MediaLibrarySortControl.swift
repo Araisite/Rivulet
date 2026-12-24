@@ -426,12 +426,15 @@ final class MediaLibrarySortControl: UICollectionViewCell {
 
     /// In Collections the count reads "N collections" and the sort, filter and shuffle
     /// buttons hide, which also takes them out of the focus graph.
-    func configure(title: String, count: Int, sortName: String, sortMenu: UIMenu,
+    /// A nil count (the request failed) leaves the line blank, a space so the header keeps its height.
+    func configure(title: String, count: Int?, sortName: String, sortMenu: UIMenu,
                    view: LibraryViewMode, viewMenu: UIMenu?, filterMenu: UIMenu? = nil, filterSummary: String? = nil,
                    leadsPage: Bool = false, onShuffle: (() -> Void)? = nil,
                    search: String? = nil, onSearch: (() -> Void)? = nil, onClearSearch: (() -> Void)? = nil) {
         titleLabel.text = title
-        countLabel.text = view == .collections ? String(localized: "\(count) collections") : String(localized: "\(count) items")
+        countLabel.text = count.map {
+            view == .collections ? String(localized: "\($0) collections") : String(localized: "\($0) items")
+        } ?? " "
         sortButton.configure(sortName: sortName)
         sortButton.menu = sortMenu
         sortButton.showsMenuAsPrimaryAction = true

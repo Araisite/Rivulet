@@ -819,7 +819,11 @@ final class MusicQueue: ObservableObject {
     private func revalidatePrepared() {
         guard let prepared else { return }
         let want = MusicGapless.upcoming(current: currentTrack, queue: queue, history: history, repeatMode: repeatMode)
-        if prepared.track.ref != want?.ref { dropPrepared() }
+        guard prepared.track.ref != want?.ref else { return }
+        dropPrepared()
+        // A skip changes the queue too, and has a load of its own under way by the next turn.
+        let ref = currentTrack?.ref
+        Task { if playbackState == .playing, currentTrack?.ref == ref { player.endIfRanOut() } }
     }
 
     private func dropPrepared() {

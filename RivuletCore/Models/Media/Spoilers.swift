@@ -44,3 +44,23 @@ extension MediaItem {
     /// The summary, unless Hide Spoilers covers it.
     var spoilerSafeOverview: String? { Spoilers.hides(self) ? nil : overview }
 }
+
+/// What to draw for a hidden episode: the show's picture, else the season's, or nothing.
+/// Never the episode's own backdrop either: a server may hand out a frame of the episode there.
+extension Spoilers {
+    static func standInArt(for item: MediaItem) -> URL? {
+        item.grandparentArtwork?.backdrop ?? standInPoster(for: item)
+    }
+
+    static func standInPoster(for item: MediaItem) -> URL? {
+        item.grandparentArtwork?.poster ?? item.parentArtwork?.poster
+    }
+
+    static func standInArtPath(for item: PlexMetadata) -> String? {
+        item.grandparentArt ?? standInPosterPath(for: item)
+    }
+
+    static func standInPosterPath(for item: PlexMetadata) -> String? {
+        item.grandparentThumb ?? item.parentThumb
+    }
+}

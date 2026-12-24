@@ -78,29 +78,67 @@ enum EpisodePicker {
 
     /// The episodes either side of `current`, across a season's edge. Specials keep to themselves:
     /// the first episode of season 1 has none before it, and the last special none after.
-    static func neighbors(of current: MediaItem, provider: any MediaProvider) async -> (previous: MediaItem?, next: MediaItem?) {
+    /// `isComplete` is false when a lookup failed, so a nil side may not be an end of the series.
+    static func neighbors(
+        of current: MediaItem, provider: any MediaProvider
+    ) async -> (previous: MediaItem?, next: MediaItem?, isComplete: Bool) {
+        await neighbors(of: current) { try await provider.children(of: $0) }
+    }
+
+    static func neighbors(
+        of current: MediaItem, children: (MediaItemRef) async throws -> [MediaItem]
+    ) async -> (previous: MediaItem?, next: MediaItem?, isComplete: Bool) {
         guard current.kind == .episode, let number = current.episodeNumber, let seasonNumber = current.seasonNumber,
-              let seasonRef = current.parentRef,
-              let children = try? await provider.children(of: seasonRef) else { return (nil, nil) }
-        let season = byEpisodeNumber(children.filter { $0.seasonNumber == seasonNumber })
-        var previous = season.last { ($0.episodeNumber ?? 0) < number }
-        var next = season.first { ($0.episodeNumber ?? 0) > number }
-        if previous == nil || next == nil, seasonNumber > 0, let showRef = current.grandparentRef,
-           let seasons = try? await provider.children(of: showRef) {
-            let others = seasons.filter { $0.kind == .season && ($0.seasonNumber ?? 0) > 0 }
-                .sorted { ($0.seasonNumber ?? 0) < ($1.seasonNumber ?? 0) }
-            func episodes(of season: MediaItem?) async -> [MediaItem] {
-                guard let season, let children = try? await provider.children(of: season.ref) else { return [] }
-                return byEpisodeNumber(children.filter { $0.seasonNumber == season.seasonNumber })
-            }
-            if previous == nil {
-                previous = await episodes(of: others.last { ($0.seasonNumber ?? 0) < seasonNumber }).last
-            }
-            if next == nil {
-                next = await episodes(of: others.first { ($0.seasonNumber ?? 0) > seasonNumber }).first
+              let seasonRef = current.parentRef else { return (nil, nil, true) }
+        var isComplete = true
+        func listing(_ ref: MediaItemRef) async -> [MediaItem] {
+            do { return try await children(ref) } catch {
+                isComplete = false
+                return []
             }
         }
-        return (previous, next)
+        func episodes(of ref: MediaItemRef?, number seasonNumber: Int?) async -> [MediaItem] {
+            guard let ref else { return [] }
+            return byEpisodeNumber(await listing(ref).filter { $0.seasonNumber == seasonNumber })
+        }
+        let season = await episodes(of: seasonRef, number: seasonNumber)
+        // Without its own season there is no telling which side of the edge this episode is on.
+        guard isComplete else { return (nil, nil, false) }
+        var previous = season.last { ($0.episodeNumber ?? 0) < number }
+        var next = season.first { ($0.episodeNumber ?? 0) > number }
+        if previous == nil || next == nil, seasonNumber > 0, let showRef = current.grandparentRef {
+            let others = await listing(showRef).filter { $0.kind == .season && ($0.seasonNumber ?? 0) > 0 }
+                .sorted { ($0.seasonNumber ?? 0) < ($1.seasonNumber ?? 0) }
+            if previous == nil {
+                let before = others.last { ($0.seasonNumber ?? 0) < seasonNumber }
+                previous = await episodes(of: before?.ref, number: before?.seasonNumber).last
+            }
+            if next == nil {
+                let after = others.first { ($0.seasonNumber ?? 0) > seasonNumber }
+                next = await episodes(of: after?.ref, number: after?.seasonNumber).first
+            }
+        }
+        return (previous, next, isComplete)
+    }
+
+    /// `neighbors` for a page's arrows, asked again while a lookup fails: a network blip must not
+    /// pass for the end of the series. `show` returns false once the page has moved on.
+    static func loadNeighbors(
+        of current: MediaItem, provider: any MediaProvider,
+        show: ((previous: MediaItem?, next: MediaItem?)) -> Bool
+    ) async {
+        var previous: MediaItem?, next: MediaItem?
+        var waits = [2, 5, 10].makeIterator()
+        while true {
+            let found = await neighbors(of: current, provider: provider)
+            guard !Task.isCancelled else { return }
+            previous = found.previous ?? previous
+            next = found.next ?? next
+            let wait = found.isComplete ? nil : waits.next()
+            // An empty failed answer waits for the retry, so the arrows don't blink off under focus.
+            if wait == nil || previous != nil || next != nil, !show((previous, next)) { return }
+            guard let wait, (try? await Task.sleep(for: .seconds(wait))) != nil else { return }
+        }
     }
 
     /// `resolvePlayTarget` for a show whose detail, seasons and episodes are already loaded.

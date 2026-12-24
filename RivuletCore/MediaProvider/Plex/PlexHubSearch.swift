@@ -15,6 +15,8 @@ nonisolated enum PlexHubSearch {
 
     /// Per hub. "christmas" fills 44 movies and 93 episodes on a large library.
     static let hubLimit = 100
+    /// For a search inside one library, whose grid shows every title found: a broad word matches more than 100.
+    static let libraryLimit = 300
 
     /// `visibleSections` nil keeps every library.
     static func search(_ query: String, serverURL: String, token: String, providerID: String,
@@ -45,11 +47,11 @@ nonisolated enum PlexHubSearch {
     }
 
     /// `sectionID` puts that library's hits first; other libraries still answer after them.
-    static func fetch(_ query: String, serverURL: String, token: String, sectionID: String? = nil,
+    static func fetch(_ query: String, serverURL: String, token: String, sectionID: String? = nil, limit: Int = hubLimit,
                       network: PlexNetworkManager = .shared) async throws -> [Hub] {
         guard var components = URLComponents(string: "\(serverURL)/hubs/search") else { throw PlexAPIError.invalidURL }
         components.queryItems = [URLQueryItem(name: "query", value: query),
-                                 URLQueryItem(name: "limit", value: String(hubLimit)),
+                                 URLQueryItem(name: "limit", value: String(limit)),
                                  URLQueryItem(name: "includeCollections", value: "1")]
         if let sectionID { components.queryItems?.append(URLQueryItem(name: "sectionId", value: sectionID)) }
         guard let url = components.url else { throw PlexAPIError.invalidURL }

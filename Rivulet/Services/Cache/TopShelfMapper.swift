@@ -46,12 +46,15 @@ enum TopShelfMapper {
             let title = m.title ?? String(localized: "Unknown")
             let subtitle = isEpisode ? m.grandparentTitle : nil
 
+            // Top Shelf draws outside the app, so a hidden episode's still is never handed to it.
+            let hidden = Spoilers.hides(m)
+
             // Tall poster (kept for fallback) — episode prefers show poster.
-            let posterPath = isEpisode
+            let posterPath = hidden ? Spoilers.standInPosterPath(for: m) : isEpisode
                 ? (m.grandparentThumb ?? m.parentThumb ?? m.thumb)
                 : m.thumb
             // Wide 16:9 backdrop — episode prefers show backdrop.
-            let widePath = isEpisode
+            let widePath = hidden ? Spoilers.standInArtPath(for: m) : isEpisode
                 ? (m.grandparentArt ?? m.parentThumb ?? m.thumb)
                 : (m.art ?? m.thumb)
 
@@ -98,8 +101,10 @@ enum TopShelfMapper {
         mediaItems.prefix(limit).map { m in
             let isEpisode = m.kind == .episode
             let show = isEpisode ? m.grandparentArtwork : nil
-            let poster = show?.poster ?? m.artwork.poster
-            let wide = m.artwork.backdrop ?? show?.backdrop ?? m.artwork.thumbnail
+            let hidden = Spoilers.hides(m)
+            let poster = hidden ? Spoilers.standInPoster(for: m) : show?.poster ?? m.artwork.poster
+            let wide = hidden ? Spoilers.standInArt(for: m)
+                : m.artwork.backdrop ?? show?.backdrop ?? m.artwork.thumbnail
             return TopShelfItem(
                 ratingKey: m.ref.itemID,
                 title: m.title,

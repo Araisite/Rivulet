@@ -117,7 +117,7 @@ final class BelowFoldContentLoader {
         content.detail = resolvedDetail
         // Real Plex extras, split into Trailers vs other Extras (behind the
         // scenes, featurettes, etc.) by the extra's type.
-        let fallbackArt = item.artwork.thumbnail ?? item.artwork.backdrop ?? item.artwork.poster
+        let fallbackArt = Self.extraFallbackArt(for: item)
         let tiles = Self.extraTiles(from: resolvedDetail?.extras ?? [], fallbackArt: fallbackArt,
                                     youTubeVideoID: resolvedDetail?.youTubeTrailerID, providerID: item.ref.providerID)
         content.trailers = tiles.trailers
@@ -137,6 +137,13 @@ final class BelowFoldContentLoader {
     func loadAdvisory(for item: MediaItem) async -> ContentAdvisory? {
         guard let provider = MediaProviderRegistry.shared.provider(for: item.ref.providerID) else { return nil }
         return (try? await provider.contentAdvisory(for: item.ref)) ?? nil
+    }
+
+    /// The picture for an extra that has none of its own.
+    static func extraFallbackArt(for item: MediaItem) -> URL? {
+        // An episode's thumbnail is its still.
+        if Spoilers.hides(item) { return Spoilers.standInArt(for: item) }
+        return item.artwork.thumbnail ?? item.artwork.backdrop ?? item.artwork.poster
     }
 
     /// An item's extras as tiles, trailers split from the rest (behind the scenes, featurettes, ...).

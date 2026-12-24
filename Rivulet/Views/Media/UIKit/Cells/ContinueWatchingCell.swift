@@ -210,7 +210,9 @@ final class ContinueWatchingCell: UICollectionViewCell {
         init(_ item: MediaItem) {
             title = item.seriesTitle ?? item.title
             logo = item.grandparentArtwork?.logo ?? item.artwork.logo
-            still = item.grandparentArtwork?.backdrop ?? item.artwork.backdrop ?? item.artwork.thumbnail
+            // Hide Spoilers: a different URL, so no card cached from the still is reused.
+            still = Spoilers.hides(item) ? Spoilers.standInArt(for: item)
+                : item.grandparentArtwork?.backdrop ?? item.artwork.backdrop ?? item.artwork.thumbnail
         }
 
         // The text check depends on the title even when a clear logo is available.
@@ -298,7 +300,9 @@ final class ContinueWatchingCell: UICollectionViewCell {
         else { return nil }
         // Episodes prefer grandparentArt; otherwise art > thumb.
         let path: String?
-        if item.type == "episode" {
+        if Spoilers.hides(item) {
+            path = Spoilers.standInArtPath(for: item)
+        } else if item.type == "episode" {
             path = item.grandparentArt ?? item.art ?? item.thumb
         } else {
             path = item.art ?? item.thumb

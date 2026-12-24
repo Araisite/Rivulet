@@ -137,8 +137,9 @@ extension PlexMetadata {
         authToken: String,
         logoPathOverride: String? = nil
     ) -> HeroBackdropRequest {
-        let backdropPath = bestArt
-        let thumbnailPath = thumb ?? bestThumb
+        let hidden = Spoilers.hides(self)
+        let backdropPath = hidden ? Spoilers.standInArtPath(for: self) : bestArt
+        let thumbnailPath = hidden ? Spoilers.standInPosterPath(for: self) : thumb ?? bestThumb
         let logoPath = logoPathOverride ?? clearLogoPath
 
         let backdropURL = backdropPath.flatMap {
@@ -166,8 +167,9 @@ extension MediaItem {
     /// Counterpart to `PlexMetadata.heroBackdropRequest(...)`; artwork URLs are already absolute.
     /// Episodes and seasons fall back to the grandparent's backdrop.
     func heroBackdropRequest() -> HeroBackdropRequest {
-        let backdrop = artwork.backdrop ?? grandparentArtwork?.backdrop
-        let thumbnail = artwork.thumbnail ?? artwork.poster
+        let hidden = Spoilers.hides(self)
+        let backdrop = hidden ? Spoilers.standInArt(for: self) : artwork.backdrop ?? grandparentArtwork?.backdrop
+        let thumbnail = hidden ? Spoilers.standInPoster(for: self) : artwork.thumbnail ?? artwork.poster
         return HeroBackdropRequest(
             cacheKey: ref.itemID,
             backdropURL: backdrop,

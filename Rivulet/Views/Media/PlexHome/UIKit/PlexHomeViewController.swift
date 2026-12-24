@@ -688,6 +688,20 @@ final class PlexHomeViewController: UIViewController {
     /// loadGridPage's page 0 success and catch, reset by the retry.
     private enum PageZeroState: Equatable { case loading, loaded, failed(String) }
     private var pageZero: PageZeroState = .loading
+    /// The message to show under the library header when Browse or a filter has nothing to show because
+    /// page 0 failed. Inline, so the header stays: it is how the search or filter gets changed.
+    private var gridError: String? {
+        guard case .library = mode, case .failed(let message) = pageZero,
+              Self.showsGridError(loadedSlots: gridItems.count, isBrowsing: isBrowsing,
+                                  filterActive: libraryFilter.isActive, showsCollections: gridShowsCollections)
+        else { return nil }
+        return message
+    }
+    /// No page 0 yet, or a failed one: the header must not claim "0 items".
+    private var isGridCountUnknown: Bool {
+        guard case .library = mode, !gridShowsCollections, gridItems.isEmpty else { return false }
+        return pageZero != .loaded
+    }
     /// Letter → offset table behind the alphabet bar; nil under a non-title
     /// sort or before the counts arrive.
     private var alphabetIndex: LibraryAlphabetIndex?
@@ -1650,6 +1664,7 @@ final class PlexHomeViewController: UIViewController {
             do {
                 let result = try await fetchPage(start)
                 guard gen == self.gridGeneration else { return }
+                let clearsError = page == 0 && self.gridError != nil
                 if page == 0 { self.pageZero = .loaded }
                 let total = result.totalSize ?? max(self.gridItems.count, start + result.items.count)
                 let countChanged = total != self.gridItems.count
@@ -1668,7 +1683,8 @@ final class PlexHomeViewController: UIViewController {
                 }
                 // Same slot count: the identities are unchanged, so patch the page into the
                 // rendered sections instead of rebuilding a snapshot of every slot in the library.
-                if !countChanged, let grid = self.sectionsSnapshot.firstIndex(where: {
+                // An empty answer changes no count, but the error still has to leave.
+                if !clearsError, !countChanged, let grid = self.sectionsSnapshot.firstIndex(where: {
                     if case .grid = $0.kind { $0.items.count == self.gridItems.count } else { false }
                 }) {
                     for slot in slots { self.sectionsSnapshot[grid].items[slot] = self.gridItems[slot] ?? .gridPlaceholder }
@@ -1686,6 +1702,10 @@ final class PlexHomeViewController: UIViewController {
                 if page == 0 { self.pageZero = .failed(error.localizedDescription) }
                 // First page: hub rows still render; updateHomeState surfaces
                 // a library-level error only when there are no hubs either.
+                if page == 0, self.gridError != nil {
+                    self.applySnapshot(animated: false)
+                    self.refreshSortHeaderCount()
+                }
                 if self.gridItems.isEmpty { self.updateHomeState() }
             }
         }
@@ -1717,6 +1737,23 @@ final class PlexHomeViewController: UIViewController {
     /// `end < start` traps.
     nonisolated static func gridSlotRange(start: Int, returned: Int, slotCount: Int) -> Range<Int> {
         start..<max(start, min(start + returned, slotCount))
+    }
+
+    /// Whether a failed page 0 needs its own error: Browse and a filtered grid have no rows standing in for it.
+    nonisolated static func showsGridError(loadedSlots: Int, isBrowsing: Bool,
+                                           filterActive: Bool, showsCollections: Bool) -> Bool {
+        loadedSlots == 0 && !showsCollections && (isBrowsing || filterActive)
+    }
+
+    private func retryGridError() {
+        pageZero = .loading
+        applySnapshot(animated: false)
+        refreshSortHeaderCount()
+        gridPagesRequested.remove(0)
+        loadGridPage(containing: 0)
+        loadAlphabetIndex()
+        // The rows may have failed with page 0; fetch them again.
+        Task { await refreshThisLibraryHubs() }
     }
 
     /// Re-requests every loaded grid page in place, for when a member's watch state may have changed.
@@ -2824,8 +2861,8 @@ final class PlexHomeViewController: UIViewController {
         // Data presence/loading/error per mode: the home reads the global hub
         // store; a library page reads its own hub fetch state.
         let isLoadingHubs: Bool
-        let hubsError: String?
-        let hubsEmpty: Bool
+        var hubsError: String?
+        var hubsEmpty: Bool
         switch mode {
         case .home:
             let servers = ServerDataStore.shared
@@ -2896,6 +2933,12 @@ final class PlexHomeViewController: UIViewController {
             isLoadingHubs = state.loading
             hubsError = state.error
             hubsEmpty = gridItems.isEmpty
+        }
+
+        // The grid's own error sits under the header, so the page has to stay up.
+        if gridError != nil {
+            hubsError = nil
+            hubsEmpty = false
         }
 
         // Precedence: notConnected → loading → error → empty → content.
@@ -3051,6 +3094,7 @@ final class PlexHomeViewController: UIViewController {
         // .sortHeader section only ever exists in library snapshots).
         collectionView.register(MediaLibrarySortControl.self, forCellWithReuseIdentifier: MediaLibrarySortControl.reuseID)
         collectionView.register(PlaylistHeaderCell.self, forCellWithReuseIdentifier: PlaylistHeaderCell.reuseID)
+        collectionView.register(LibraryGridErrorCell.self, forCellWithReuseIdentifier: LibraryGridErrorCell.reuseID)
         // Search-mode cells (inert registrations in other modes).
         collectionView.register(SearchRecentsCell.self, forCellWithReuseIdentifier: SearchRecentsCell.reuseID)
         collectionView.register(SearchStateCell.self, forCellWithReuseIdentifier: SearchStateCell.reuseID)
@@ -3191,6 +3235,10 @@ final class PlexHomeViewController: UIViewController {
             let card = CGSize(width: MediaRowMetrics.liveWidth, height: MediaRowMetrics.liveHeight)
             return makeHubSectionLayout(section: section, isContinueWatching: false,
                                         tile: MediaRowMetrics.Tile(art: card, growth: .zero))
+        case .recommendationsError where gridError != nil:
+            let size = NSCollectionLayoutSize(widthDimension: .fractionalWidth(1), heightDimension: .absolute(480))
+            return NSCollectionLayoutSection(group: .horizontal(
+                layoutSize: size, subitems: [NSCollectionLayoutItem(layoutSize: size)]))
         case .recommendationsLoading, .recommendationsError:
             return makeRecommendationsStateLayout()
         case .sortHeader:
@@ -3624,7 +3672,7 @@ final class PlexHomeViewController: UIViewController {
             let count = favoritesPage ? favoritesVideos.count + favoritesAlbums.count : totalGridCount
             cell.configure(
                 title: section.title ?? "",
-                count: count,
+                count: isGridCountUnknown ? nil : count,
                 sortName: gridSort.displayName,
                 sortMenu: sortMenu(),
                 view: gridShowsCollections ? .collections : .titles,
@@ -3648,6 +3696,11 @@ final class PlexHomeViewController: UIViewController {
             return cell
 
         case .recommendationsError:
+            if let gridError {
+                let cell = collectionView.dequeueReusableCell(withReuseIdentifier: LibraryGridErrorCell.reuseID, for: indexPath) as! LibraryGridErrorCell
+                cell.configure(message: gridError) { [weak self] in self?.retryGridError() }
+                return cell
+            }
             let cell = collectionView.dequeueReusableCell(withReuseIdentifier: RecommendationsStateCell.reuseID, for: indexPath) as! RecommendationsStateCell
             cell.configure(state: .error(message: recommendationsError ?? String(localized: "Unknown error")))
             cell.onRetry = { [weak self] in
@@ -5358,7 +5411,11 @@ final class PlexHomeViewController: UIViewController {
     /// get `mergedItems` pagination (hubKey) for free.
     private func computeLibrarySections(libraryKey key: String, libraryTitle: String) -> [HomeSectionData] {
         // Browse: every title from the top, none of the rows.
-        if isBrowsing { return [.sortHeader(title: libraryTitle), .grid(items: materializedGridItems())] }
+        // Before the grid, so the grid stays Browse's top and Menu from Try Again reaches the sidebar.
+        let gridErrorSections: [HomeSectionData] = gridError == nil ? [] : [.recommendationsError()]
+        if isBrowsing {
+            return [.sortHeader(title: libraryTitle)] + gridErrorSections + [.grid(items: materializedGridItems())]
+        }
 
         var sections: [HomeSectionData] = []
 
@@ -5451,6 +5508,7 @@ final class PlexHomeViewController: UIViewController {
         // empty grid section lays out at zero height). gridItems arrives
         // mapped; unloaded slots become placeholders for the cell.
         sections.append(.sortHeader(title: libraryTitle))
+        sections += gridErrorSections
         sections.append(.grid(items: materializedGridItems()))
 
         return sections
@@ -8537,5 +8595,31 @@ extension PlexHomeViewController {
         guard let session = yearInReview else { return }
         YearInReviewStore.remove(session)
         setNeedsSnapshotApply()
+    }
+}
+
+// MARK: - Library grid error
+
+/// The full-screen error state, hosted under a library's header. Only its Try Again button takes focus.
+private final class LibraryGridErrorCell: UICollectionViewCell {
+    static let reuseID = "library.gridError"
+
+    private let stateView = HomeStateView()
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        stateView.backgroundColor = .clear
+        stateView.frame = contentView.bounds
+        stateView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        contentView.addSubview(stateView)
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    override var canBecomeFocused: Bool { false }
+
+    func configure(message: String, onRetry: @escaping () -> Void) {
+        stateView.configure(kind: .error(message: message))
+        stateView.onAction = onRetry
     }
 }

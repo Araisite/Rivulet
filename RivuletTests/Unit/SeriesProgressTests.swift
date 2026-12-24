@@ -105,6 +105,28 @@ final class SeriesProgressTests: XCTestCase {
         XCTAssertEqual(special, [nil, nil])
     }
 
+    func test_aFailedLookupIsNotTheEndOfTheSeries() async throws {
+        let stub = provider()
+        func around(_ season: String, _ id: String, failing: String?) async throws -> (ids: [String?], isComplete: Bool) {
+            let current = try XCTUnwrap(stub.childrenByParent[season]?.first { $0.ref.itemID == id })
+            let found = await EpisodePicker.neighbors(of: current) { ref in
+                if ref.itemID == failing { throw URLError(.timedOut) }
+                return stub.childrenByParent[ref.itemID] ?? []
+            }
+            return ([found.previous?.ref.itemID, found.next?.ref.itemID], found.isComplete)
+        }
+        let ownSeason = try await around("s1", "s1e2", failing: "s1")
+        XCTAssertEqual(ownSeason.ids, [nil, nil])
+        XCTAssertFalse(ownSeason.isComplete)
+        let nextSeason = try await around("s1", "s1e3", failing: "s2")
+        XCTAssertEqual(nextSeason.ids, ["s1e2", nil])
+        XCTAssertFalse(nextSeason.isComplete)
+        let first = try await around("s1", "s1e1", failing: nil)
+        let last = try await around("s2", "s2e2", failing: nil)
+        XCTAssertTrue(first.isComplete)
+        XCTAssertTrue(last.isComplete)
+    }
+
     /// The arrows turn the page itself into the next episode; at the last one that arrow is dead.
     func test_theEpisodePagesArrowsStepInPlace() async throws {
         let id = UUID().uuidString

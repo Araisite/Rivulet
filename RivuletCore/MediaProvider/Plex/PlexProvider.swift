@@ -115,7 +115,8 @@ final class PlexProvider: MediaProvider, @unchecked Sendable {
                                          sectionID: String, network: PlexNetworkManager = .shared) async throws -> [URLQueryItem] {
         let query = filterQuery(filter, showLibrary: showLibrary)
         guard let search = filter.search else { return query }
-        let hubs = try await PlexHubSearch.fetch(search, serverURL: serverURL, token: authToken, sectionID: sectionID, network: network)
+        let hubs = try await PlexHubSearch.fetch(search, serverURL: serverURL, token: authToken, sectionID: sectionID,
+                                                 limit: PlexHubSearch.libraryLimit, network: network)
         let keys = PlexHubSearch.titleKeys(hubs, type: showLibrary ? "show" : "movie", sectionID: sectionID)
         // No item has id 0; without an `id` the whole library would answer.
         return query + [URLQueryItem(name: "id", value: keys.isEmpty ? "0" : keys.joined(separator: ","))]

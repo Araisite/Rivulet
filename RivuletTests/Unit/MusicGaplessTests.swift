@@ -60,6 +60,8 @@ private final class FakePlayer: MusicPlayer {
     var onEngine = false
     /// An advance already in flight when the queue asks for the item back.
     var refusesDrop = false
+    /// The song finished before the queued one was in the player.
+    var ranOut = false
 
     override var canEnqueue: Bool { !onEngine }
     override var hasEnqueued: Bool { queuedItem }
@@ -85,6 +87,8 @@ private final class FakePlayer: MusicPlayer {
         queuedItem = false
         return true
     }
+
+    override func endIfRanOut() { if ranOut { state = .ended } }
 
     override func stop() { queuedItem = false }
     override func play() {}
@@ -354,6 +358,31 @@ final class MusicGaplessTests: XCTestCase {
         queue.currentTime = 230
         await queue.prepareNextIfDue()?.value
         XCTAssertEqual(player.enqueued, ["2", "x"])
+    }
+
+    func test_an_edit_after_the_song_ran_out_plays_what_now_follows() async {
+        await play([track("1"), track("2")])
+        await enterLeadWindow()
+        player.ranOut = true
+
+        queue.addNext(tracks: [track("x")])
+
+        await playingAgain(loads: 2)
+        XCTAssertEqual(player.loaded, ["1", "x"])
+        XCTAssertEqual(queue.queue.map(\.ref.itemID), ["2"])
+    }
+
+    func test_a_skip_after_the_song_ran_out_moves_one_track() async {
+        await play([track("1"), track("2"), track("3")])
+        await enterLeadWindow()
+        player.ranOut = true
+
+        queue.skipToNext()
+
+        await playingAgain(loads: 2)
+        try? await Task.sleep(for: .milliseconds(100))
+        XCTAssertEqual(player.loaded, ["1", "2"])
+        XCTAssertEqual(queue.queue.map(\.ref.itemID), ["3"])
     }
 
     func test_add_to_end_leaves_the_queued_track() async {

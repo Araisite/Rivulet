@@ -76,6 +76,7 @@ final class MediaItemDetailPageViewController: UIViewController {
     private weak var nextButton: FocusableActionButton?
     /// The episodes either side of this one, which the two arrows show in place.
     private var neighbors: (previous: MediaItem?, next: MediaItem?)
+    private var neighborsTask: Task<Void, Never>?
     /// Other copies of the episode, from other libraries and servers.
     private var otherCopies: [VersionPicker.Copy] = []
     /// The episode again, once a server that holds its files back has listed them.
@@ -499,13 +500,16 @@ final class MediaItemDetailPageViewController: UIViewController {
     /// Finds the episodes either side, then shows the two arrows at the end of the row. An episode
     /// with neither (a lone special, a film) gets no arrows; at one end that arrow is dimmed.
     private func loadNeighbors() {
+        neighborsTask?.cancel()
         guard item.kind == .episode, !item.isMetadataOnly, let provider else { return }
         let episode = item
-        Task { [weak self] in
-            let found = await EpisodePicker.neighbors(of: episode, provider: provider)
-            guard let self, self.item.ref == episode.ref else { return }
-            self.neighbors = found
-            self.updateNeighborButtons()
+        neighborsTask = Task { [weak self] in
+            await EpisodePicker.loadNeighbors(of: episode, provider: provider) { found in
+                guard let self, self.item.ref == episode.ref else { return false }
+                self.neighbors = found
+                self.updateNeighborButtons()
+                return true
+            }
         }
     }
 
@@ -554,6 +558,8 @@ final class MediaItemDetailPageViewController: UIViewController {
         versionsButton?.removeFromSuperview()
         versionsButton = nil
         hideExtras()
+        // Below the fold, so nothing flashes; `applyDetail` brings it back with this episode's info.
+        infoColumns.isHidden = true
         UIView.transition(with: textColumn, duration: 0.25, options: [.transitionCrossDissolve, .allowUserInteraction]) { [self] in
             titleLabel.text = episode.title
             belowFoldTitle.text = episode.title
@@ -655,12 +661,15 @@ final class MediaItemDetailPageViewController: UIViewController {
             if let showDetail = await showFetch {
                 showGenres = showDetail.genres
                 await MainActor.run {
+                    guard self.item.ref == itemRef else { return }
                     self.show = showDetail.item
                     if (self.showTitleLabel.text ?? "").isEmpty { self.setShowTitle(showDetail.item.title) }
                 }
             }
             guard let detail = await detailFetch else {
-                if !showGenres.isEmpty { await MainActor.run { self.setGenres(showGenres) } }
+                await MainActor.run {
+                    if self.item.ref == itemRef { self.setGenres(showGenres) }
+                }
                 return
             }
             await MainActor.run {
@@ -683,6 +692,7 @@ final class MediaItemDetailPageViewController: UIViewController {
         applyWatchState(from: detail.item)
         setGenres(detail.genres.isEmpty ? fallbackGenres : detail.genres)
         infoColumns.configure(detail: detail)
+        infoColumns.isHidden = false
         showExtras(detail)
         if scrollStage > 0 { setScrollStage(scrollStage) }
         badgeRow.arrangedSubviews.forEach { $0.removeFromSuperview() }
@@ -698,7 +708,7 @@ final class MediaItemDetailPageViewController: UIViewController {
     /// The Extras row between the title and the info columns, only when the episode has some.
     private func showExtras(_ detail: MediaItemDetail) {
         let split = BelowFoldContentLoader.extraTiles(
-            from: detail.extras, fallbackArt: item.artwork.thumbnail ?? item.artwork.backdrop ?? item.artwork.poster,
+            from: detail.extras, fallbackArt: BelowFoldContentLoader.extraFallbackArt(for: item),
             youTubeVideoID: detail.youTubeTrailerID, providerID: item.ref.providerID)
         let tiles = split.trailers + split.extras
         guard !tiles.isEmpty, !hasExtras else { return }
@@ -862,16 +872,20 @@ final class MediaItemDetailPageViewController: UIViewController {
         let url = item.kind == .season
             ? item.artwork.backdrop ?? item.parentArtwork?.backdrop ?? item.artwork.thumbnail
             : item.artwork.thumbnail ?? item.artwork.backdrop ?? item.artwork.poster
-        guard let url else { return }
+        // No artwork, or a failed load, clears: the arrows must not leave another episode's picture.
+        guard let url else { setBackdrop(nil); return }
         let ref = item.ref
         Task { [weak self] in
             let image = await ImageCacheManager.shared.image(for: url, quality: .full)
             guard let self, self.item.ref == ref else { return }
-            let shown = Spoilers.hides(self.item) ? image?.spoilerBlurred : image
-            guard self.backdrop.image != nil else { self.backdrop.image = shown; return }
-            UIView.transition(with: self.backdrop, duration: 0.35, options: .transitionCrossDissolve) {
-                self.backdrop.image = shown
-            }
+            self.setBackdrop(Spoilers.hides(self.item) ? image?.spoilerBlurred : image)
+        }
+    }
+
+    private func setBackdrop(_ image: UIImage?) {
+        guard backdrop.image != nil else { backdrop.image = image; return }
+        UIView.transition(with: backdrop, duration: 0.35, options: .transitionCrossDissolve) {
+            self.backdrop.image = image
         }
     }
 

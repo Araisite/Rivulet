@@ -217,8 +217,11 @@ struct IOSPlexDetailView: View {
     private func loadNeighbors() async {
         let episode = subject
         guard episode.kind == .episode, !episode.isMetadataOnly, let provider = try? browse.provider(for: episode.ref) else { return }
-        let found = await EpisodePicker.neighbors(of: episode, provider: provider)
-        if !Task.isCancelled { neighbors = found }
+        await EpisodePicker.loadNeighbors(of: episode, provider: provider) { found in
+            guard episode.ref == subject.ref else { return false }
+            neighbors = found
+            return true
+        }
     }
 
     // MARK: - Loading
@@ -231,7 +234,7 @@ struct IOSPlexDetailView: View {
                let source = MetadataSourceRegistry.shared.source(for: item.ref.providerID) {
                 // TMDB answers every failure, a cancelled request included, with "not found".
                 guard let loaded = try? await source.itemDetail(item.ref) else {
-                    if !Task.isCancelled { error = String(localized: "Try again in a moment.") }
+                    if !Task.isCancelled, item.ref == subject.ref { error = String(localized: "Try again in a moment.") }
                     return
                 }
                 guard item.ref == subject.ref else { return }
@@ -264,6 +267,8 @@ struct IOSPlexDetailView: View {
         } catch let error where isCancellationError(error) {
             return
         } catch {
+            // A late failure for the episode the arrows left must not mark this one.
+            guard item.ref == subject.ref else { return }
             self.error = error.localizedDescription
         }
     }

@@ -595,9 +595,10 @@ private struct IOSPlexLibraryBrowseView: View {
         loadedQuery = queryKey
         loadedRevision = browse.watchStateRevision
         isFetchingFirstPage = true
-        defer { isFetchingFirstPage = false }
         slots.claim(0)
         await fetch(0)
+        // A cancelled run has been replaced by one still fetching, or the page is gone.
+        if !Task.isCancelled { isFetchingFirstPage = false }
     }
 
     /// Refetches every page fetched so far, in place: a watch-state change or pull to refresh.

@@ -255,6 +255,7 @@ class MusicPlayer: ObservableObject {
             Task { @MainActor [weak self] in
                 guard let self, self.next?.item === item, item.status == .failed else { return }
                 self.dropEnqueued()
+                self.endIfRanOut()
             }
         }
         return true
@@ -274,6 +275,13 @@ class MusicPlayer: ObservableObject {
         self.next = nil
         player?.remove(next.item)
         return true
+    }
+
+    /// Ends the track when its song finished while a queued one, since dropped, was still on its way in:
+    /// its end was left to a hand-off that no longer comes.
+    func endIfRanOut() {
+        guard state == .playing, next == nil, currentItem != nil, let player, player.currentItem == nil else { return }
+        state = .ended
     }
 
     private func currentItemChanged() {
